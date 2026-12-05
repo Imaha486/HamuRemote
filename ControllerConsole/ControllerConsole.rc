@@ -1,0 +1,281 @@
+// ControllerConsole.rc  (UTF-8)
+#pragma code_page(65001)
+#include <windows.h>
+#include "resource.h"
+
+LANGUAGE LANG_JAPANESE, SUBLANG_DEFAULT
+
+IDD_SETTINGS DIALOGEX 0, 0, 280, 282
+STYLE DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "設定"
+FONT 9, "Yu Gothic UI", 400, 0, 0x1
+BEGIN
+    GROUPBOX        "接続", -1, 7, 4, 266, 60
+    LTEXT           "ポート番号 (TCP):", -1, 15, 18, 100, 10
+    EDITTEXT        IDC_PORT, 120, 16, 50, 13, ES_NUMBER | ES_AUTOHSCROLL
+    LTEXT           "(検索は UDP ポート+1)", -1, 176, 18, 90, 10
+    LTEXT           "接続パスワード:", -1, 15, 34, 100, 10
+    EDITTEXT        IDC_PASSWORD, 120, 32, 140, 13, ES_AUTOHSCROLL
+    CONTROL         "クライアント検索で見つけた端末をホスト名で登録する (オフ: IPアドレス)", IDC_DISCHOST, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, 15, 49, 252, 10
+
+    GROUPBOX        "一覧表示", -1, 7, 68, 266, 92
+    LTEXT           "列数:", -1, 15, 82, 100, 10
+    EDITTEXT        IDC_COLUMNS, 120, 80, 40, 13, ES_NUMBER
+    LTEXT           "1ページの表示台数:", -1, 15, 98, 100, 10
+    EDITTEXT        IDC_PERPAGE, 120, 96, 40, 13, ES_NUMBER
+    LTEXT           "画面更新周期 (ミリ秒):", -1, 15, 114, 100, 10
+    EDITTEXT        IDC_INTERVAL, 120, 112, 50, 13, ES_NUMBER
+    LTEXT           "JPEG画質 (1-100):", -1, 15, 130, 100, 10
+    EDITTEXT        IDC_QUALITY, 120, 128, 40, 13, ES_NUMBER
+    LTEXT           "※表示中のページの端末にだけ画面を要求します", -1, 15, 145, 250, 10
+
+    GROUPBOX        "リモート操作ウインドウ", -1, 7, 164, 266, 30
+    LTEXT           "更新周期 (ミリ秒):", -1, 15, 178, 70, 10
+    EDITTEXT        IDC_REMOTEINTERVAL, 88, 176, 45, 13, ES_NUMBER
+    LTEXT           "画質:", -1, 150, 178, 30, 10
+    EDITTEXT        IDC_REMOTEQUALITY, 180, 176, 40, 13, ES_NUMBER
+
+    GROUPBOX        "電源操作 / Wake on LAN", -1, 7, 198, 266, 60
+    CONTROL         "シャットダウン/再起動を強制する (未保存の作業は失われます)", IDC_FORCE, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, 15, 211, 250, 10
+    LTEXT           "WOL送信先アドレス:", -1, 15, 226, 100, 10
+    EDITTEXT        IDC_WOLADDR, 120, 224, 90, 13, ES_AUTOHSCROLL
+    LTEXT           "WOL UDPポート:", -1, 15, 242, 100, 10
+    EDITTEXT        IDC_WOLPORT, 120, 240, 40, 13, ES_NUMBER
+
+    DEFPUSHBUTTON   "OK", IDOK, 162, 264, 50, 14
+    PUSHBUTTON      "キャンセル", IDCANCEL, 220, 264, 53, 14
+END
+
+IDD_ADDCLIENTS DIALOGEX 0, 0, 300, 220
+STYLE DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "端末の追加"
+FONT 9, "Yu Gothic UI", 400, 0, 0x1
+BEGIN
+    LTEXT           "1行に1台ずつ入力してください。書式:", -1, 7, 6, 286, 10
+    LTEXT           "  ホスト名またはIP          例) PC-01   /  192.168.1.101", -1, 7, 18, 286, 10
+    LTEXT           "  表示名,ホスト[,MAC]       例) 1番,192.168.1.101,00-11-22-33-44-55", -1, 7, 30, 286, 10
+    LTEXT           "  IP範囲                   例) 192.168.1.101-140  (40台まとめて追加)", -1, 7, 42, 286, 10
+    LTEXT           "MACは省略可。接続できた時点で自動取得されます。(ツールバーの「クライアント検索」なら自動で全台登録できます)", -1, 7, 54, 286, 10
+    EDITTEXT        IDC_LINES, 7, 68, 286, 126, ES_MULTILINE | ES_AUTOVSCROLL | ES_AUTOHSCROLL | ES_WANTRETURN | WS_VSCROLL | WS_HSCROLL
+    DEFPUSHBUTTON   "追加", IDOK, 182, 200, 50, 14
+    PUSHBUTTON      "キャンセル", IDCANCEL, 240, 200, 53, 14
+END
+
+IDD_EDITCLIENT DIALOGEX 0, 0, 240, 96
+STYLE DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "端末の編集"
+FONT 9, "Yu Gothic UI", 400, 0, 0x1
+BEGIN
+    LTEXT           "表示名:", -1, 7, 10, 60, 10
+    EDITTEXT        IDC_NAME, 75, 8, 158, 13, ES_AUTOHSCROLL
+    LTEXT           "ホスト名 / IP:", -1, 7, 28, 60, 10
+    EDITTEXT        IDC_HOST, 75, 26, 158, 13, ES_AUTOHSCROLL
+    LTEXT           "MACアドレス:", -1, 7, 46, 60, 10
+    EDITTEXT        IDC_MAC, 75, 44, 158, 13, ES_AUTOHSCROLL
+    LTEXT           "(空欄なら接続時に自動取得)", -1, 75, 59, 158, 10
+    DEFPUSHBUTTON   "OK", IDOK, 122, 76, 50, 14
+    PUSHBUTTON      "キャンセル", IDCANCEL, 180, 76, 53, 14
+END
+
+IDD_MESSAGE DIALOGEX 0, 0, 260, 120
+STYLE DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "メッセージ送信"
+FONT 9, "Yu Gothic UI", 400, 0, 0x1
+BEGIN
+    LTEXT           "クライアントPCの画面に表示するメッセージ:", -1, 7, 6, 246, 10
+    EDITTEXT        IDC_MSGTEXT, 7, 18, 246, 76, ES_MULTILINE | ES_AUTOVSCROLL | ES_WANTRETURN | WS_VSCROLL
+    DEFPUSHBUTTON   "送信", IDOK, 142, 100, 50, 14
+    PUSHBUTTON      "キャンセル", IDCANCEL, 200, 100, 53, 14
+END
+
+IDD_LAYOUT_TEXT DIALOGEX 0, 0, 240, 132
+STYLE DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "テキスト"
+FONT 9, "Yu Gothic UI", 400, 0, 0x1
+BEGIN
+    LTEXT           "表示するテキスト:", -1, 7, 6, 226, 10
+    EDITTEXT        IDC_L_TEXT, 7, 18, 226, 70, ES_MULTILINE | ES_AUTOVSCROLL | ES_WANTRETURN | WS_VSCROLL
+    LTEXT           "文字の大きさ (グリッド1マス=20):", -1, 7, 96, 120, 10
+    EDITTEXT        IDC_L_FONTSIZE, 130, 94, 40, 13, ES_NUMBER
+    DEFPUSHBUTTON   "OK", IDOK, 122, 112, 50, 14
+    PUSHBUTTON      "キャンセル", IDCANCEL, 180, 112, 53, 14
+END
+
+IDD_LAYOUT_CLIENT DIALOGEX 0, 0, 240, 200
+STYLE DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "配置するクライアント"
+FONT 9, "Yu Gothic UI", 400, 0, 0x1
+BEGIN
+    LTEXT           "クライアントを選んでください (Ctrl/Shift+クリックで複数選択):", -1, 7, 6, 226, 10
+    LISTBOX         IDC_L_CLIENTLIST, 7, 18, 226, 156, LBS_EXTENDEDSEL | LBS_NOINTEGRALHEIGHT | LBS_NOTIFY | WS_VSCROLL | WS_TABSTOP | WS_BORDER
+    DEFPUSHBUTTON   "OK", IDOK, 122, 180, 50, 14
+    PUSHBUTTON      "キャンセル", IDCANCEL, 180, 180, 53, 14
+END
+
+IDD_LAYOUT_DEVICE DIALOGEX 0, 0, 260, 128
+STYLE DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "外部機器"
+FONT 9, "Yu Gothic UI", 400, 0, 0x1
+BEGIN
+    LTEXT           "機器名:", -1, 7, 10, 70, 10
+    EDITTEXT        IDC_L_NAME, 80, 8, 173, 13, ES_AUTOHSCROLL
+    LTEXT           "IPアドレス:", -1, 7, 28, 70, 10
+    EDITTEXT        IDC_L_IP, 80, 26, 173, 13, ES_AUTOHSCROLL
+    LTEXT           "生死確認の方法:", -1, 7, 46, 70, 10
+    COMBOBOX        IDC_L_METHOD, 80, 44, 173, 60, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "設定画面URL:", -1, 7, 64, 70, 10
+    EDITTEXT        IDC_L_URL, 80, 62, 173, 13, ES_AUTOHSCROLL
+    LTEXT           "(空欄なら http://IPアドレス/ 。例: https://192.168.1.1:8443/)", -1, 80, 77, 173, 10
+    DEFPUSHBUTTON   "OK", IDOK, 142, 108, 50, 14
+    PUSHBUTTON      "キャンセル", IDCANCEL, 200, 108, 53, 14
+END
+
+IDD_LAYOUT_URL DIALOGEX 0, 0, 260, 84
+STYLE DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "設定画面を開く"
+FONT 9, "Yu Gothic UI", 400, 0, 0x1
+BEGIN
+    LTEXT           "", IDC_L_URLINFO, 7, 6, 246, 10
+    LTEXT           "開くURL (ポート番号やパスを追記できます。次回からこのURLを使います):", -1, 7, 22, 246, 10
+    EDITTEXT        IDC_L_URL2, 7, 34, 246, 13, ES_AUTOHSCROLL
+    DEFPUSHBUTTON   "ブラウザで開く", IDOK, 132, 62, 64, 14
+    PUSHBUTTON      "キャンセル", IDCANCEL, 200, 62, 53, 14
+END
+
+IDD_USAGE DIALOGEX 0, 0, 520, 300
+STYLE DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME
+CAPTION "利用時間"
+FONT 9, "Yu Gothic UI", 400, 0, 0x1
+BEGIN
+    LTEXT           "期間:", -1, 7, 9, 22, 10
+    COMBOBOX        IDC_U_PERIOD, 30, 7, 90, 120, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "集計:", -1, 132, 9, 22, 10
+    COMBOBOX        IDC_U_GROUP, 155, 7, 110, 120, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    PUSHBUTTON      "更新", IDC_U_REFRESH, 275, 6, 40, 14
+    PUSHBUTTON      "CSV保存...", IDC_U_CSV, 320, 6, 56, 14
+    PUSHBUTTON      "記録を消去...", IDC_U_CLEAR, 381, 6, 60, 14
+    CONTROL         "", IDC_U_LIST, "SysListView32", LVS_REPORT | LVS_SHOWSELALWAYS | WS_BORDER | WS_TABSTOP, 7, 26, 506, 236
+    LTEXT           "", IDC_U_SUMMARY, 7, 266, 440, 28
+    PUSHBUTTON      "閉じる", IDCANCEL, 463, 280, 50, 14
+END
+
+IDD_FILESEND DIALOGEX 0, 0, 340, 262
+STYLE DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
+EXSTYLE WS_EX_ACCEPTFILES
+CAPTION "ファイルを送信 (コントローラ → クライアント)"
+FONT 9, "Yu Gothic UI", 400, 0, 0x1
+BEGIN
+    LTEXT           "", IDC_FS_TARGETS, 7, 6, 326, 10
+    LTEXT           "送るファイル・フォルダ (エクスプローラーからこのウインドウへドラッグ＆ドロップでも追加できます):", -1, 7, 20, 326, 10
+    LISTBOX         IDC_FS_LIST, 7, 32, 326, 96, LBS_EXTENDEDSEL | LBS_NOINTEGRALHEIGHT | WS_VSCROLL | WS_HSCROLL | WS_BORDER | WS_TABSTOP
+    PUSHBUTTON      "ファイルを追加...", IDC_FS_ADDFILE, 7, 132, 76, 14
+    PUSHBUTTON      "フォルダを追加...", IDC_FS_ADDDIR, 88, 132, 76, 14
+    PUSHBUTTON      "一覧から外す", IDC_FS_REMOVE, 169, 132, 64, 14
+    GROUPBOX        "送り先 (クライアントPC)", -1, 7, 152, 326, 62
+    CONTROL         "ログオン中ユーザーのデスクトップ (ログオンしていない端末には送れません)", IDC_FS_DESKTOP, "Button", BS_AUTORADIOBUTTON | WS_GROUP | WS_TABSTOP, 15, 165, 310, 10
+    CONTROL         "手動入力 (絶対パス。ログオフ中の端末にも送れます):", IDC_FS_MANUAL, "Button", BS_AUTORADIOBUTTON, 15, 180, 310, 10
+    EDITTEXT        IDC_FS_PATH, 27, 194, 296, 13, ES_AUTOHSCROLL | WS_GROUP
+    CONTROL         "同名のファイルがあれば上書きする (オフなら「名前 (2)」のように別名で保存)", IDC_FS_OVERWRITE, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, 7, 220, 326, 10
+    LTEXT           "※クライアントの画面には何も表示されません。接続していない端末には、接続できた時点で送ります。", -1, 7, 233, 326, 10
+    DEFPUSHBUTTON   "送信", IDOK, 222, 244, 50, 14
+    PUSHBUTTON      "キャンセル", IDCANCEL, 280, 244, 53, 14
+END
+
+IDD_COLLECT DIALOGEX 0, 0, 320, 214
+STYLE DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "ファイルの提出を要求 (クライアント → コントローラ)"
+FONT 9, "Yu Gothic UI", 400, 0, 0x1
+BEGIN
+    LTEXT           "", IDC_CO_TARGETS, 7, 6, 306, 10
+    LTEXT           "クライアントの画面に表示するメッセージ:", -1, 7, 22, 306, 10
+    EDITTEXT        IDC_CO_MSG, 7, 34, 306, 52, ES_MULTILINE | ES_AUTOVSCROLL | ES_WANTRETURN | WS_VSCROLL
+    LTEXT           "受け取ったファイルの保存先 (このPC):", -1, 7, 94, 306, 10
+    EDITTEXT        IDC_CO_DIR, 7, 106, 250, 13, ES_AUTOHSCROLL
+    PUSHBUTTON      "参照...", IDC_CO_BROWSE, 263, 105, 50, 14
+    CONTROL         "端末ごとにフォルダを分けて保存する (保存先\\端末名\\…)", IDC_CO_PERCLIENT, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, 7, 126, 306, 10
+    LTEXT           "・クライアントには、ファイルやフォルダをドラッグ＆ドロップ (またはファイル選択) できる提出ウインドウが表示されます。\n・ログオンしていない端末には要求できません。\n・同じ名前のファイルを受け取った場合は「名前 (2)」として保存します。", -1, 7, 142, 306, 46
+    DEFPUSHBUTTON   "要求を送信", IDOK, 196, 194, 60, 14
+    PUSHBUTTON      "キャンセル", IDCANCEL, 260, 194, 53, 14
+END
+
+IDD_XFER DIALOGEX 0, 0, 560, 240
+STYLE DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME | WS_MINIMIZEBOX
+CAPTION "ファイル転送の状況"
+FONT 9, "Yu Gothic UI", 400, 0, 0x1
+BEGIN
+    CONTROL         "", IDC_XF_LIST, "SysListView32", LVS_REPORT | LVS_SHOWSELALWAYS | WS_BORDER | WS_TABSTOP, 7, 7, 546, 206
+    PUSHBUTTON      "選択した転送を中止", IDC_XF_CANCEL, 7, 219, 80, 14
+    PUSHBUTTON      "保存先を開く", IDC_XF_OPEN, 92, 219, 64, 14
+    PUSHBUTTON      "終わった項目を消去", IDC_XF_CLEAR, 161, 219, 80, 14
+    PUSHBUTTON      "閉じる", IDCANCEL, 503, 219, 50, 14
+END
+
+IDD_LAYOUT_NAME DIALOGEX 0, 0, 200, 60
+STYLE DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "フロア名"
+FONT 9, "Yu Gothic UI", 400, 0, 0x1
+BEGIN
+    LTEXT           "フロア名 (例: 1F、2F 南棟、PC教室A):", -1, 7, 7, 186, 10
+    EDITTEXT        IDC_L_FLOORNAME, 7, 19, 186, 13, ES_AUTOHSCROLL
+    DEFPUSHBUTTON   "OK", IDOK, 82, 40, 50, 14
+    PUSHBUTTON      "キャンセル", IDCANCEL, 140, 40, 53, 14
+END
+
+IDD_EXEC DIALOGEX 0, 0, 340, 232
+STYLE DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "コマンドを実行"
+FONT 9, "Yu Gothic UI", 400, 0, 0x1
+BEGIN
+    LTEXT           "", IDC_EX_TARGETS, 7, 6, 326, 10
+    LTEXT           "コマンド (cmd.exe で実行します。例: ipconfig /all、gpupdate /force、powershell -Command ""Get-Date""):", -1, 7, 20, 326, 10
+    COMBOBOX        IDC_EX_CMD, 7, 32, 326, 120, CBS_DROPDOWN | CBS_AUTOHSCROLL | WS_VSCROLL | WS_TABSTOP
+    GROUPBOX        "実行方法", -1, 7, 52, 326, 92
+    CONTROL         "SYSTEM 権限で実行 (画面に出さない・結果を取得。ログオフ中も実行できます)", IDC_EX_SYSTEM, "Button", BS_AUTORADIOBUTTON | WS_GROUP | WS_TABSTOP, 15, 65, 312, 10
+    CONTROL         "ログオン中のユーザーとして実行 (画面に出さない・結果を取得)", IDC_EX_USER, "Button", BS_AUTORADIOBUTTON, 15, 80, 312, 10
+    CONTROL         "ログオン中のユーザーの画面で起動 (アプリやURLを開く。結果は取得しません)", IDC_EX_USERUI, "Button", BS_AUTORADIOBUTTON, 15, 95, 312, 10
+    LTEXT           "例) notepad、""https://www.example.com/""、""C:\\Users\\Public\\資料.pdf""", -1, 27, 108, 300, 10
+    LTEXT           "※ユーザーとして実行する方法は、ログオンしていない端末では実行できません。", -1, 15, 126, 312, 10
+    LTEXT           "作業フォルダ (空欄ならユーザーのフォルダ / System32):", -1, 7, 152, 200, 10
+    EDITTEXT        IDC_EX_DIR, 7, 164, 326, 13, ES_AUTOHSCROLL | WS_GROUP
+    LTEXT           "時間制限 (秒、0 = 無制限):", -1, 7, 186, 100, 10
+    EDITTEXT        IDC_EX_TIMEOUT, 110, 184, 40, 13, ES_NUMBER
+    LTEXT           "時間を過ぎたら、子プロセスも含めて終了させます。", -1, 156, 186, 177, 10
+    LTEXT           "※接続していない端末では実行しません。", -1, 7, 202, 326, 10
+    DEFPUSHBUTTON   "実行", IDOK, 222, 214, 50, 14
+    PUSHBUTTON      "キャンセル", IDCANCEL, 280, 214, 53, 14
+END
+
+IDD_EXECRES DIALOGEX 0, 0, 560, 340
+STYLE DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME | WS_MINIMIZEBOX
+CAPTION "コマンドの実行結果"
+FONT 9, "Yu Gothic UI", 400, 0, 0x1
+BEGIN
+    CONTROL         "", IDC_ER_LIST, "SysListView32", LVS_REPORT | LVS_SHOWSELALWAYS | WS_BORDER | WS_TABSTOP, 7, 7, 546, 120
+    EDITTEXT        IDC_ER_OUTPUT, 7, 132, 546, 180, ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL | ES_AUTOHSCROLL | WS_VSCROLL | WS_HSCROLL
+    PUSHBUTTON      "選択した実行を中止", IDC_ER_CANCEL, 7, 319, 80, 14
+    PUSHBUTTON      "結果を保存...", IDC_ER_SAVE, 92, 319, 70, 14
+    PUSHBUTTON      "終わった項目を消去", IDC_ER_CLEAR, 167, 319, 80, 14
+    PUSHBUTTON      "閉じる", IDCANCEL, 503, 319, 50, 14
+END
+
+VS_VERSION_INFO VERSIONINFO
+ FILEVERSION 1,0,0,0
+ PRODUCTVERSION 1,0,0,0
+ FILEOS 0x40004L
+ FILETYPE 0x1L
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "041104b0"
+        BEGIN
+            VALUE "FileDescription", "HamuRemote コントローラ"
+            VALUE "FileVersion", "1.0.0.0"
+            VALUE "ProductName", "HamuRemote"
+            VALUE "ProductVersion", "1.0.0.0"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x411, 1200
+    END
+END

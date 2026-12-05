@@ -1,0 +1,28 @@
+// ClientAgent.rc  (UTF-8)
+#pragma code_page(65001)
+#include <windows.h>
+#include "Version.h"
+
+LANGUAGE LANG_JAPANESE, SUBLANG_DEFAULT
+
+VS_VERSION_INFO VERSIONINFO
+ FILEVERSION CLIENT_VERSION_NUM
+ PRODUCTVERSION CLIENT_VERSION_NUM
+ FILEOS 0x40004L
+ FILETYPE 0x1L
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "041104b0"
+        BEGIN
+            VALUE "FileDescription", "HamuRemote クライアント"
+            VALUE "FileVersion", CLIENT_VERSION_FILESTR
+            VALUE "ProductName", "HamuRemote"
+            VALUE "ProductVersion", CLIENT_VERSION_FILESTR
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x411, 1200
+    END
+END
