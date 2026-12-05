@@ -8,6 +8,8 @@ Windows 11 用のネイティブ EXE (C++ / Win32 API) で、インストーラ�
 | `ControllerConsole.exe` | コントローラ 監視コントローラ |
 | `ClientAgent.exe` | クライアント クライアント (スタートアップで常駐) |
 
+![screenshot](hamuremote.jpg)
+
 ---
 
 ## 1. ビルド方法 (Visual Studio 2026)
