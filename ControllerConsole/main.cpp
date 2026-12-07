@@ -863,6 +863,25 @@ static void PaintGrid(HDC hdc, const RECT& clip)
     DeleteObject(bg);
     SetBkMode(hdc, TRANSPARENT);
 
+    if (g_clients.empty()) {
+        // 端末が1台もないときは、はじめ方の案内を出す
+        const wchar_t* guide =
+            L"端末が登録されていません\n\n"
+            L"① クライアントPCに ClientAgent.exe をインストールします\n"
+            L"② ツールバーの「設定」で、クライアントと同じ接続パスワードを入力します\n"
+            L"③ ツールバーの「クライアント検索」を押すと、見つかった端末が自動で登録されます\n\n"
+            L"(別のネットワークにある端末は「追加」で IP アドレスやホスト名を入力して登録できます)";
+        SelectObject(hdc, g_font);
+        SetTextColor(hdc, RGB(90, 96, 108));
+        RECT calc = g;
+        InflateRect(&calc, -S(24), 0);
+        RECT tr = calc;
+        DrawTextW(hdc, guide, -1, &calc, DT_CENTER | DT_WORDBREAK | DT_CALCRECT);
+        tr.top += ((g.bottom - g.top) - (calc.bottom - calc.top)) / 2;
+        DrawTextW(hdc, guide, -1, &tr, DT_CENTER | DT_WORDBREAK);
+        return;
+    }
+
     int first = g_page * g_cfg.perPage;
     for (int slot = 0; slot < g_cfg.perPage; ++slot) {
         int idx = first + slot;
@@ -2699,8 +2718,6 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, LPWSTR, int nShow)
     if (nShow == SW_SHOWMINIMIZED || nShow == SW_SHOWMINNOACTIVE || nShow == SW_MINIMIZE) show = nShow;
     ShowWindow(hw, show);
     UpdateWindow(hw);
-    if (g_clients.empty())
-        PostMessageW(hw, WM_COMMAND, ID_ADD, 0); // 初回は端末追加ダイアログを開く
 
     MSG msg;
     while (GetMessageW(&msg, nullptr, 0, 0)) {

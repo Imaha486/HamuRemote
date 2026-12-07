@@ -46,19 +46,22 @@ BEGIN
     PUSHBUTTON      "キャンセル", IDCANCEL, 220, 264, 53, 14
 END
 
-IDD_ADDCLIENTS DIALOGEX 0, 0, 300, 220
+IDD_ADDCLIENTS DIALOGEX 0, 0, 340, 228
 STYLE DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
 CAPTION "端末の追加"
 FONT 9, "Yu Gothic UI", 400, 0, 0x1
 BEGIN
-    LTEXT           "1行に1台ずつ入力してください。書式:", -1, 7, 6, 286, 10
-    LTEXT           "  ホスト名またはIP          例) PC-01   /  192.168.1.101", -1, 7, 18, 286, 10
-    LTEXT           "  表示名,ホスト[,MAC]       例) 1番,192.168.1.101,00-11-22-33-44-55", -1, 7, 30, 286, 10
-    LTEXT           "  IP範囲                   例) 192.168.1.101-140  (40台まとめて追加)", -1, 7, 42, 286, 10
-    LTEXT           "MACは省略可。接続できた時点で自動取得されます。(ツールバーの「クライアント検索」なら自動で全台登録できます)", -1, 7, 54, 286, 10
-    EDITTEXT        IDC_LINES, 7, 68, 286, 126, ES_MULTILINE | ES_AUTOVSCROLL | ES_AUTOHSCROLL | ES_WANTRETURN | WS_VSCROLL | WS_HSCROLL
-    DEFPUSHBUTTON   "追加", IDOK, 182, 200, 50, 14
-    PUSHBUTTON      "キャンセル", IDCANCEL, 240, 200, 53, 14
+    LTEXT           "1行に1台ずつ入力してください。書式:", -1, 7, 6, 326, 10
+    LTEXT           "ホスト名またはIP", -1, 14, 19, 72, 10
+    LTEXT           "例) PC-01   /   192.168.1.101", -1, 90, 19, 243, 10
+    LTEXT           "表示名,ホスト[,MAC]", -1, 14, 31, 72, 10
+    LTEXT           "例) 1番,192.168.1.101,00-11-22-33-44-55", -1, 90, 31, 243, 10
+    LTEXT           "IP範囲", -1, 14, 43, 72, 10
+    LTEXT           "例) 192.168.1.101-140   (40台まとめて追加)", -1, 90, 43, 243, 10
+    LTEXT           "MACは省略できます (接続できた時点で自動取得されます)。\nツールバーの「クライアント検索」なら、同じネットワークの端末を自動で全台登録できます。", -1, 7, 57, 326, 20
+    EDITTEXT        IDC_LINES, 7, 81, 326, 119, ES_MULTILINE | ES_AUTOVSCROLL | ES_AUTOHSCROLL | ES_WANTRETURN | WS_VSCROLL | WS_HSCROLL
+    DEFPUSHBUTTON   "追加", IDOK, 222, 207, 50, 14
+    PUSHBUTTON      "キャンセル", IDCANCEL, 280, 207, 53, 14
 END
 
 IDD_EDITCLIENT DIALOGEX 0, 0, 240, 96

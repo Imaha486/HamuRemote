@@ -51,6 +51,7 @@ IdleMinutes=5
 ```
 
 - **パスワードは必ず変更し、コントローラの設定と同じ値にしてください。**
+  `samples\changepassword\ClientAgent.ini` の `Password=` を書き換え、`ClientAgent.exe` と同じフォルダに置いてインストールすると変更できます。
 - インストール時、EXE と同じフォルダに `ClientAgent.ini` があればそれも一緒にコピーされます。
   (ini を用意しておけば、全台同じ設定で導入できます)
 - ini を手で書き換えた場合は、サービスを再起動するか PC を再起動してください。
@@ -412,5 +413,6 @@ Common/
 ControllerConsole/       コントローラ (main.cpp, LayoutView.cpp, Usage.cpp, Transfer.cpp, Exec.cpp, Shared.h, ControllerConsole.rc, resource.h)
 ClientAgent/             クライアント (main.cpp, FileXfer.cpp, FileXfer.h, Version.h, ClientAgent.rc)
 samples/privacy/         プライバシーモードを有効にした ClientAgent.ini の見本 (UTF-16)
+samples/changepassword/  接続パスワードを変更する ClientAgent.ini の見本 (UTF-16)
                          ※バージョンを上げるときは Version.h の3か所を書き換える
 ```
