@@ -23,6 +23,7 @@
 #include <wincodec.h>
 #include <netfw.h>
 #include <sddl.h>
+#include <aclapi.h>
 #include <wtsapi32.h>
 #include <tlhelp32.h>
 #include <thread>
@@ -1243,10 +1244,13 @@ static void DiscoveryServer()
 }
 
 // ================================================================ サービス本体
+static bool ProtectIni(const std::wstring& path);
+
 static void RunAgent(HANDLE stopEv, bool consoleMode)
 {
     LoadConfig(net::ExeDir());
     CleanupUpdateDir(); // 前回の更新で使ったファイルを片付ける
+    if (!consoleMode) ProtectIni(g_iniPath); // 管理者が手で置き換えた ini も、一般ユーザーが読めないようにする
     WSADATA wsa;
     WSAStartup(MAKEWORD(2, 2), &wsa);
     g_quit = false;
@@ -1442,6 +1446,24 @@ static void RemoveLegacy(SC_HANDLE scm)
     for (const wchar_t* rule : kOldFwRules) FirewallRule(false, rule, 0, 0, L"");
 }
 
+// 設定ファイル (接続パスワード入り) を SYSTEM と Administrators だけが読み書きできるようにする。
+// Program Files 配下は既定で一般ユーザーも読めるため、そのままだと利用者がパスワードを見られてしまう。
+static bool ProtectIni(const std::wstring& path)
+{
+    if (GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES) return true;
+    PSECURITY_DESCRIPTOR sd = nullptr;
+    if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(L"D:P(A;;FA;;;SY)(A;;FA;;;BA)", SDDL_REVISION_1, &sd, nullptr))
+        return false;
+    BOOL present = FALSE, defaulted = FALSE;
+    PACL dacl = nullptr;
+    GetSecurityDescriptorDacl(sd, &present, &dacl, &defaulted);
+    DWORD rc = SetNamedSecurityInfoW(const_cast<LPWSTR>(path.c_str()), SE_FILE_OBJECT,
+                                     DACL_SECURITY_INFORMATION | PROTECTED_DACL_SECURITY_INFORMATION,
+                                     nullptr, nullptr, dacl, nullptr);
+    LocalFree(sd);
+    return rc == ERROR_SUCCESS;
+}
+
 static std::wstring OldInstallDir(const wchar_t* name)
 {
     wchar_t b[MAX_PATH] = L"";
@@ -1514,6 +1536,7 @@ static int DoInstall(bool quiet, int portOverride, const std::wstring* pwOverrid
     if (portOverride > 0) net::IniSetInt(g_iniPath, L"Agent", L"Port", portOverride);
     if (pwOverride) net::IniSetStr(g_iniPath, L"Agent", L"Password", *pwOverride);
     LoadConfig(dstDir);
+    if (!ProtectIni(g_iniPath)) err += L"・設定ファイルのアクセス権の設定に失敗しました\n";
 
     bool fw1 = FirewallRule(true, kFwRuleTcp, NET_FW_IP_PROTOCOL_TCP, g_port, dst);
     bool fw2 = FirewallRule(true, kFwRuleUdp, NET_FW_IP_PROTOCOL_UDP, g_port + 1, dst);
@@ -1552,7 +1575,8 @@ static int DoInstall(bool quiet, int portOverride, const std::wstring* pwOverrid
                   L"インストール先: " + dstDir + L"\n"
                   L"ポート: TCP " + std::to_wstring(g_port) + L" / UDP " + std::to_wstring(g_port + 1) + L" (検索用)\n\n"
                   L"サービスとして動作しているので、ログオン前からコントローラPCで管理できます。\n"
-                  L"接続パスワードは " + g_iniPath + L" で変更できます (変更後はサービス再起動が必要)。";
+                  L"接続パスワードは " + g_iniPath + L" で変更できます (変更後はサービス再起動が必要)。\n"
+                  L"このファイルは管理者だけが読めるように保護しています。";
         } else {
             msg = L"インストール中に問題がありました。\n\n" + err;
         }
