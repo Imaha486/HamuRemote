@@ -362,9 +362,37 @@ static HBITMAP DecodeJpeg(IWICImagingFactory* f, const uint8_t* p, size_t n, int
     return hb;
 }
 
+bool ScreenHidden(const Client* c)
+{
+    return c->privacy && c->consent != CON_GRANTED;
+}
+
+static void ClearScreen(Client* c)
+{
+    HBITMAP old;
+    {
+        std::lock_guard<std::mutex> lk(c->mtx);
+        old = c->bmp;
+        c->bmp = nullptr;
+    }
+    if (old) DeleteObject(old);
+}
+
+static std::wstring LocalComputerName()
+{
+    wchar_t b[256] = L"";
+    DWORD n = 256;
+    GetComputerNameExW(ComputerNameDnsHostname, b, &n);
+    return b;
+}
+
 static void ParseInfo(Client* c, const std::vector<uint8_t>& d)
 {
     std::wstring text = net::FromUtf8(d.data(), d.size());
+    bool privacy = false;
+    for (auto& line : Split(text, L"\n"))
+        if (line == L"privacy=1") privacy = true;
+    c->privacy = privacy;
     std::lock_guard<std::mutex> lk(c->mtx);
     for (auto& line : Split(text, L"\n")) {
         size_t eq = line.find(L'=');
@@ -396,6 +424,23 @@ static void Worker(Client* c, ClientEntry entry, Config cfg)
             TransferOnDisconnect(c);
             ExecOnDisconnect(c);
         }
+        // 許可は接続ごとなので、切れたら終わり
+        c->consentEnd = false;
+        if (c->consent.exchange(CON_NONE) != CON_NONE && c->privacy) {
+            ClearScreen(c);
+            PostMessageW(g_main, WM_APP_CONSENT, CR_LOST, (LPARAM)c);
+        }
+    };
+    ULONGLONG lastConsentPoll = 0;
+    const std::wstring myName = LocalComputerName();
+    // 許可まわりの応答 (UTF-8 テキスト) を受け取る
+    auto consentCmd = [&](uint32_t cmd, const std::string& req, std::string& resp) -> bool {
+        uint32_t rc = 0;
+        std::vector<uint8_t> d;
+        if (!net::SendFrame(s, cmd, req.data(), (uint32_t)req.size()) || !net::RecvFrame(s, rc, d)) return false;
+        resp.assign(d.begin(), d.end());
+        if (rc != (cmd | RESP_FLAG)) resp = "err\tクライアントがプライバシーモードに対応していません";
+        return true;
     };
 
     while (!c->stop) {
@@ -430,6 +475,7 @@ static void Worker(Client* c, ClientEntry entry, Config cfg)
                 ParseInfo(c, d);
                 PostMessageW(g_main, WM_APP_INFO, 0, (LPARAM)c);
             }
+            if (ScreenHidden(c)) ClearScreen(c); // 以前の画面を残さない
             c->status = CS_ONLINE;
             lastShot = 0;
             lastPing = GetTickCount64();
@@ -457,6 +503,48 @@ static void Worker(Client* c, ClientEntry entry, Config cfg)
         }
         if (fail) { disconnect(); continue; }
 
+        // プライバシーモード: 利用者に許可を求める / 結果を確かめる / 許可を返す
+        if (c->consentEnd.exchange(false)) {
+            std::string r;
+            if (!consentCmd(CMD_CONSENT_END, "", r)) { disconnect(); continue; }
+            if (c->consent != CON_REQUEST) c->consent = CON_NONE;
+            ClearScreen(c);
+            notify();
+        }
+        if (c->consent == CON_REQUEST) {
+            std::string r;
+            if (!consentCmd(CMD_CONSENT_REQUEST, net::ToUtf8(L"from=" + myName), r)) { disconnect(); continue; }
+            if (r == "granted") {
+                c->consent = CON_GRANTED;
+                c->refreshNow = true;
+                PostMessageW(g_main, WM_APP_CONSENT, CR_GRANTED, (LPARAM)c);
+            } else if (r == "asked") {
+                c->consent = CON_WAITING;
+                lastConsentPoll = GetTickCount64();
+            } else {
+                c->consent = CON_NONE;
+                {
+                    std::lock_guard<std::mutex> lk(c->mtx);
+                    size_t tab = r.find('\t');
+                    c->consentMsg = net::FromUtf8((const uint8_t*)r.data() + (tab == std::string::npos ? 0 : tab + 1),
+                                                  r.size() - (tab == std::string::npos ? 0 : tab + 1));
+                }
+                PostMessageW(g_main, WM_APP_CONSENT, CR_ERROR, (LPARAM)c);
+            }
+        } else if (c->consent == CON_WAITING && GetTickCount64() - lastConsentPoll >= 700) {
+            lastConsentPoll = GetTickCount64();
+            std::string r;
+            if (!consentCmd(CMD_CONSENT_POLL, "", r)) { disconnect(); continue; }
+            if (r == "granted") {
+                c->consent = CON_GRANTED;
+                c->refreshNow = true;
+                PostMessageW(g_main, WM_APP_CONSENT, CR_GRANTED, (LPARAM)c);
+            } else if (r != "waiting") {
+                c->consent = CON_NONE;
+                PostMessageW(g_main, WM_APP_CONSENT, r == "denied" ? CR_DENIED : r == "timeout" ? CR_TIMEOUT : CR_LOST, (LPARAM)c);
+            }
+        }
+
         // ファイル転送 (少しずつ進める)
         bool xferBusy = false;
         if (!TransferStep(c, s, xferBusy)) { disconnect(); continue; }
@@ -466,9 +554,10 @@ static void Worker(Client* c, ClientEntry entry, Config cfg)
 
         // 画面の要求
         bool remote = c->remoteActive;
-        int interval = remote ? cfg.remoteIntervalMs : ((c->visible || c->layoutVisible) ? cfg.intervalMs : 0);
+        bool hidden = ScreenHidden(c); // プライバシーモードで許可がない間は画面を要求しない
+        int interval = hidden ? 0 : remote ? cfg.remoteIntervalMs : ((c->visible || c->layoutVisible) ? cfg.intervalMs : 0);
         ULONGLONG now = GetTickCount64();
-        bool force = c->refreshNow.exchange(false);
+        bool force = c->refreshNow.exchange(false) && !hidden;
         if ((interval > 0 || force) && (force || lastShot == 0 || now - lastShot >= (ULONGLONG)interval)) {
             lastShot = now;
             ScreenReq rq{};
@@ -481,6 +570,7 @@ static void Worker(Client* c, ClientEntry entry, Config cfg)
             if (rc == (CMD_SCREEN | RESP_FLAG) && d.size() > sizeof(ScreenRespHdr) && wic) {
                 int w = 0, h = 0;
                 HBITMAP hb = DecodeJpeg(wic, d.data() + sizeof(ScreenRespHdr), d.size() - sizeof(ScreenRespHdr), w, h);
+                if (hb && ScreenHidden(c)) { DeleteObject(hb); hb = nullptr; } // 受信中に許可が終わった
                 if (hb) {
                     HBITMAP old;
                     {
@@ -493,6 +583,12 @@ static void Worker(Client* c, ClientEntry entry, Config cfg)
                     if (old) DeleteObject(old);
                     notify();
                 }
+            } else if (rc == RESP_ERROR && c->privacy && c->consent == CON_GRANTED) {
+                // 利用者が「終了」を押した / 別のユーザーに替わった → 許可が終わった
+                c->consent = CON_NONE;
+                ClearScreen(c);
+                PostMessageW(g_main, WM_APP_CONSENT, CR_LOST, (LPARAM)c);
+                notify();
             }
         }
         if (GetTickCount64() - lastPing >= 5000) {
@@ -533,6 +629,7 @@ static void Worker(Client* c, ClientEntry entry, Config cfg)
             LONGLONG remain = (LONGLONG)interval - (LONGLONG)(GetTickCount64() - lastShot);
             wait = (DWORD)std::clamp<LONGLONG>(remain, 5, 1000);
         }
+        if (c->consent == CON_WAITING) wait = std::min<DWORD>(wait, 700);
         if (xferBusy) wait = 0; // 転送中は待たずに続ける
         WaitForSingleObject(c->wake, wait);
     }
@@ -794,6 +891,7 @@ static void PaintGrid(HDC hdc, const RECT& clip)
         std::wstring capText = c->e.name;
         if (c->e.name != c->e.host) capText += L" (" + c->e.host + L")";
         if (st == CS_ONLINE) capText += user.empty() ? std::wstring(L"  [サインイン前]") : L"  [" + user + L"]";
+        if (st == CS_ONLINE && c->privacy) capText += L"  [プライバシー]";
         if (IsOutdated(c)) capText = L"【旧版 " + c->e.version + L"】 " + capText;
         SelectObject(hdc, g_fontBold);
         SetTextColor(hdc, RGB(255, 255, 255));
@@ -820,7 +918,8 @@ static void PaintGrid(HDC hdc, const RECT& clip)
             }
         }
         if (!drawn) {
-            const wchar_t* msg = st == CS_ONLINE ? L"画面取得中..."
+            const wchar_t* msg = st == CS_ONLINE ? (c->consent == CON_WAITING || c->consent == CON_REQUEST ? L"オンライン\n(許可を待っています)"
+                                                    : ScreenHidden(c) ? L"オンライン" : L"画面取得中...")
                                : st == CS_CONNECTING ? L"接続中..."
                                : st == CS_AUTHFAIL ? L"認証エラー\n(パスワード不一致)"
                                : L"オフライン";
@@ -1172,8 +1271,67 @@ Client* FindClient(Client* p)
     return nullptr;
 }
 
+// プライバシーモードのクライアントに、リモート操作の許可を求める
+static void RequestConsent(Client* c, HWND owner)
+{
+    if (c->status != CS_ONLINE) return;
+    std::wstring msg;
+    if (c->consent == CON_REQUEST || c->consent == CON_WAITING) {
+        msg = c->e.name + L": 利用者の許可を待っています...";
+    } else {
+        std::wstring q = c->e.name + L" (" + c->e.host + L") はプライバシーモードです。\n\n"
+                         L"クライアントにリモート接続要求メッセージを表示してよろしいですか？\n"
+                         L"(利用者が許可すると、画面の表示とリモート操作ができるようになります)";
+        if (MessageBoxW(owner, q.c_str(), kAppTitle, MB_OKCANCEL | MB_ICONQUESTION) != IDOK) return;
+        c->consent = CON_REQUEST;
+        if (c->wake) SetEvent(c->wake);
+        msg = c->e.name + L": 利用者に許可を求めています...";
+        InvalidateClient(c);
+        if (c->remoteWnd) InvalidateRect(c->remoteWnd, nullptr, FALSE);
+    }
+    SendMessageW(g_status, SB_SETTEXTW, 0, (LPARAM)msg.c_str());
+}
+
+static void OnConsentResult(Client* c, int result)
+{
+    std::wstring msg;
+    switch (result) {
+    case CR_GRANTED:
+        msg = c->e.name + L": 利用者がリモート操作を許可しました";
+        SendMessageW(g_status, SB_SETTEXTW, 0, (LPARAM)msg.c_str());
+        if (c->remoteWnd) InvalidateRect(c->remoteWnd, nullptr, FALSE);
+        OpenRemote(c);
+        break;
+    case CR_DENIED:
+    case CR_TIMEOUT:
+    case CR_ERROR: {
+        if (result == CR_DENIED) msg = c->e.name + L": 利用者がリモート操作を許可しませんでした。";
+        else if (result == CR_TIMEOUT) msg = c->e.name + L": 利用者から応答がありませんでした。";
+        else {
+            std::lock_guard<std::mutex> lk(c->mtx);
+            msg = c->e.name + L": 許可を求められませんでした。\n" + c->consentMsg;
+        }
+        SendMessageW(g_status, SB_SETTEXTW, 0, (LPARAM)msg.substr(0, msg.find(L'\n')).c_str());
+        if (c->remoteWnd) InvalidateRect(c->remoteWnd, nullptr, FALSE);
+        MessageBoxW(c->remoteWnd ? c->remoteWnd : g_main, msg.c_str(), kAppTitle, MB_OK | MB_ICONINFORMATION);
+        break;
+    }
+    case CR_LOST:
+        msg = c->e.name + L": リモート操作の許可が終了しました";
+        SendMessageW(g_status, SB_SETTEXTW, 0, (LPARAM)msg.c_str());
+        if (c->remoteWnd) {
+            SendMessageW(c->remoteWnd, WM_APP_CONSENT, CR_LOST, (LPARAM)c); // 表示のみに戻す
+            InvalidateRect(c->remoteWnd, nullptr, FALSE);
+        }
+        break;
+    }
+    InvalidateClient(c);
+    LayoutOnClientUpdated(c);
+}
+
 void OpenRemote(Client* c)
 {
+    if (!c->remoteWnd && ScreenHidden(c)) { RequestConsent(c, g_main); return; }
     if (c->remoteWnd) {
         ShowWindow(c->remoteWnd, SW_RESTORE);
         SetForegroundWindow(c->remoteWnd);
@@ -1218,7 +1376,7 @@ static bool MapToRemote(RemoteState* rs, int x, int y, uint16_t& nx, uint16_t& n
 
 static void SendMouse(RemoteState* rs, uint8_t action, uint8_t button, int x, int y, int16_t wheel = 0)
 {
-    if (!rs->control || rs->c->status != CS_ONLINE) return;
+    if (!rs->control || rs->c->status != CS_ONLINE || ScreenHidden(rs->c)) return;
     MouseReq m{};
     if (!MapToRemote(rs, x, y, m.x, m.y)) return;
     m.action = action;
@@ -1229,6 +1387,7 @@ static void SendMouse(RemoteState* rs, uint8_t action, uint8_t button, int x, in
 
 static void SendKey(Client* c, UINT vk, UINT scan, bool ext, bool up)
 {
+    if (ScreenHidden(c)) return;
     KeyReq k{};
     k.vk = (uint16_t)vk;
     k.scan = (uint16_t)scan;
@@ -1246,6 +1405,7 @@ static void SendCombo(Client* c, std::initializer_list<UINT> keys)
 // 表示のみ ⇔ リモート操作 の切り替え
 static void SetRemoteControl(HWND hw, RemoteState* rs, bool on)
 {
+    if (on && ScreenHidden(rs->c)) on = false; // プライバシーモードで許可がない
     if (rs->control == on) return;
     rs->control = on;
     CheckMenuItem(GetMenu(hw), IDM_R_CONTROL, on ? MF_CHECKED : MF_UNCHECKED);
@@ -1306,10 +1466,18 @@ static LRESULT CALLBACK RemoteProc(HWND hw, UINT m, WPARAM w, LPARAM l)
             SetBkMode(mem, TRANSPARENT);
             SetTextColor(mem, RGB(220, 220, 220));
             SelectObject(mem, g_font);
-            const wchar_t* t = rs->c->status == CS_ONLINE ? L"画面を取得しています..." : L"接続されていません";
-            DrawTextW(mem, t, -1, &rc, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+            int cs = rs->c->consent;
+            const wchar_t* t = rs->c->status != CS_ONLINE ? L"接続されていません"
+                             : (cs == CON_REQUEST || cs == CON_WAITING) ? L"利用者の許可を待っています..."
+                             : ScreenHidden(rs->c) ? L"リモート操作の許可が終了しました。\n\n画面をクリックすると、もう一度利用者に許可を求めます。"
+                             : L"画面を取得しています...";
+            RECT calc = rc;
+            DrawTextW(mem, t, -1, &calc, DT_CENTER | DT_WORDBREAK | DT_CALCRECT);
+            RECT tr = rc;
+            tr.top += ((rc.bottom - rc.top) - (calc.bottom - calc.top)) / 2;
+            DrawTextW(mem, t, -1, &tr, DT_CENTER | DT_WORDBREAK);
         }
-        if (rs && !rs->control && rs->c->status == CS_ONLINE) {
+        if (rs && !rs->control && rs->c->status == CS_ONLINE && !ScreenHidden(rs->c)) {
             // 表示のみの間は上部に案内を出す
             const wchar_t* t = L"表示のみ  ―  画面をクリックするとリモート操作を開始します";
             SelectObject(mem, g_fontBold);
@@ -1338,6 +1506,7 @@ static LRESULT CALLBACK RemoteProc(HWND hw, UINT m, WPARAM w, LPARAM l)
     case WM_LBUTTONDBLCLK: case WM_RBUTTONDBLCLK: case WM_MBUTTONDBLCLK:
         if (rs && !rs->control) {
             // 最初のクリックは「操作開始」の合図として使い、クライアントには送らない
+            if (rs->c->status == CS_ONLINE && ScreenHidden(rs->c)) { rs->swallowUp = true; RequestConsent(rs->c, hw); return 0; }
             if (rs->c->status == CS_ONLINE) SetRemoteControl(hw, rs, true);
             rs->swallowUp = true;
             return 0;
@@ -1386,15 +1555,26 @@ static LRESULT CALLBACK RemoteProc(HWND hw, UINT m, WPARAM w, LPARAM l)
         case IDM_R_CONTROL:
             SetRemoteControl(hw, rs, !rs->control);
             return 0;
-        case IDM_R_SAS:     Enqueue(rs->c, CMD_SAS, nullptr, 0); return 0;
+        case IDM_R_SAS:     if (!ScreenHidden(rs->c)) Enqueue(rs->c, CMD_SAS, nullptr, 0); return 0;
         case IDM_R_CTRLESC: SendCombo(rs->c, { VK_CONTROL, VK_ESCAPE }); return 0;
         case IDM_R_WIN:     SendCombo(rs->c, { VK_LWIN }); return 0;
         case IDM_R_ALTTAB:  SendCombo(rs->c, { VK_MENU, VK_TAB }); return 0;
         case IDM_R_MESSAGE: DoMessage({ rs->c }, hw); return 0;
         }
         break;
+    case WM_APP_CONSENT: // 許可が終わった
+        if (rs) SetRemoteControl(hw, rs, false);
+        return 0;
     case WM_DESTROY:
         if (rs) {
+            if (rs->c->privacy && rs->c->consent != CON_NONE) {
+                // リモート操作を終えたら許可を返す (クライアント側の「リモート操作中」表示も閉じる)
+                rs->c->consent = CON_NONE;
+                rs->c->consentEnd = true;
+                ClearScreen(rs->c);
+                InvalidateClient(rs->c);
+                LayoutOnClientUpdated(rs->c);
+            }
             rs->c->remoteActive = false;
             rs->c->remoteWnd = nullptr;
             rs->c->refreshNow = true;
@@ -2068,6 +2248,11 @@ static LRESULT CALLBACK MainProc(HWND hw, UINT m, WPARAM w, LPARAM l)
             g_page = idx / g_cfg.perPage;
             RefreshAll();
         }
+        return 0;
+    }
+    case WM_APP_CONSENT: {
+        Client* c = FindClient((Client*)l);
+        if (c) OnConsentResult(c, (int)w);
         return 0;
     }
     case WM_APP_USAGE: {

@@ -29,6 +29,8 @@
 #include <atomic>
 #include <mutex>
 #include <algorithm>
+#include <map>
+#include <memory>
 
 #ifdef _MSC_VER
 #pragma comment(lib, "iphlpapi.lib")
@@ -74,6 +76,11 @@ static int          g_port = DEFAULT_PORT;
 static int          g_idleMinutes = 5; // これ以上入力がなければ「無操作」
 static std::wstring g_password = L"classroom";
 static std::wstring g_iniPath;
+// プライバシーモード: 画面・入力は利用者の許可を得た接続でだけ受け付ける
+static bool         g_privacy = false;
+static bool         g_privacyAllowSignIn = true; // サインイン前 (利用者なし) は許可なしでリモート操作できる
+static int          g_privacyTimeoutSec = 60;    // 確認メッセージに応答がなければ「許可しない」
+static std::atomic<uint32_t> g_consentSeq{ 0 };
 static std::atomic<bool> g_quit{ false };
 static std::atomic<SOCKET> g_tcpListen{ INVALID_SOCKET };
 static std::atomic<SOCKET> g_udpSock{ INVALID_SOCKET };
@@ -90,6 +97,9 @@ static void LoadConfig(const std::wstring& dir)
     g_port = std::clamp(net::IniGetInt(g_iniPath, L"Agent", L"Port", DEFAULT_PORT), 1, 65534);
     g_password = net::IniGetStr(g_iniPath, L"Agent", L"Password", L"classroom");
     g_idleMinutes = std::clamp(net::IniGetInt(g_iniPath, L"Agent", L"IdleMinutes", 5), 1, 1440);
+    g_privacy = net::IniGetInt(g_iniPath, L"Agent", L"PrivacyMode", 0) != 0;
+    g_privacyAllowSignIn = net::IniGetInt(g_iniPath, L"Agent", L"PrivacyAllowSignIn", 1) != 0;
+    g_privacyTimeoutSec = std::clamp(net::IniGetInt(g_iniPath, L"Agent", L"PrivacyTimeoutSec", 60), 10, 600);
 }
 
 static bool IsElevated()
@@ -345,6 +355,146 @@ static bool PipeRecvFrame(HANDLE h, uint32_t& cmd, std::vector<uint8_t>& data)
     return hd.len == 0 || PipeReadAll(h, data.data(), hd.len);
 }
 
+
+// ================================================================ 画面ヘルパー: プライバシーモードの許可確認
+//   サービスから依頼を受けて「リモートサポートを許可しますか？」を表示し、
+//   許可されたら「リモート操作中」の小さな表示 (利用者がいつでも終了できる) を出す。
+//   ヘルパーが入れ替わる (セッション切り替え等) と許可はすべて消える。
+struct ConsentEntry {
+    std::atomic<uint8_t> state{ CONSENT_WAITING };
+    std::atomic<DWORD>   askThread{ 0 }; // 確認メッセージを出しているスレッド
+    std::atomic<HWND>    indicator{ nullptr };
+};
+static std::mutex g_consentMtx;
+static std::map<uint32_t, std::shared_ptr<ConsentEntry>> g_consents;
+static const UINT WM_APP_INDICATOR_CLOSE = WM_APP + 1;
+
+static std::shared_ptr<ConsentEntry> FindConsent(uint32_t id)
+{
+    std::lock_guard<std::mutex> lk(g_consentMtx);
+    auto it = g_consents.find(id);
+    return it == g_consents.end() ? nullptr : it->second;
+}
+
+static LRESULT CALLBACK IndicatorProc(HWND hw, UINT m, WPARAM w, LPARAM l)
+{
+    auto* e = (ConsentEntry*)GetWindowLongPtrW(hw, GWLP_USERDATA);
+    switch (m) {
+    case WM_NCCREATE:
+        SetWindowLongPtrW(hw, GWLP_USERDATA, (LONG_PTR)((CREATESTRUCTW*)l)->lpCreateParams);
+        break;
+    case WM_COMMAND:
+        if (LOWORD(w) == IDCANCEL) { SendMessageW(hw, WM_CLOSE, 0, 0); return 0; }
+        break;
+    case WM_CLOSE: // 利用者が [終了] / × を押した
+        if (e) {
+            uint8_t g = CONSENT_GRANTED;
+            e->state.compare_exchange_strong(g, (uint8_t)CONSENT_REVOKED);
+        }
+        DestroyWindow(hw);
+        return 0;
+    case WM_APP_INDICATOR_CLOSE: // コントローラ側がリモート操作を終えた
+        DestroyWindow(hw);
+        return 0;
+    case WM_DESTROY:
+        if (e) e->indicator = nullptr;
+        PostQuitMessage(0);
+        return 0;
+    }
+    return DefWindowProcW(hw, m, w, l);
+}
+
+static void RunIndicator(const std::shared_ptr<ConsentEntry>& e)
+{
+    static std::once_flag once;
+    static const wchar_t* kCls = L"HamuRemoteSupportIndicator";
+    std::call_once(once, [] {
+        WNDCLASSW wc{};
+        wc.lpfnWndProc = IndicatorProc;
+        wc.hInstance = GetModuleHandleW(nullptr);
+        wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+        wc.hbrBackground = (HBRUSH)(COLOR_BTNFACE + 1);
+        wc.lpszClassName = kCls;
+        RegisterClassW(&wc);
+    });
+    UINT dpi = GetDpiForSystem();
+    auto Sx = [dpi](int v) { return MulDiv(v, (int)dpi, 96); };
+    NONCLIENTMETRICSW ncm{ sizeof(ncm) };
+    SystemParametersInfoW(SPI_GETNONCLIENTMETRICS, sizeof(ncm), &ncm, 0);
+    HFONT font = CreateFontIndirectW(&ncm.lfMessageFont);
+
+    const DWORD style = WS_POPUP | WS_CAPTION | WS_SYSMENU, exStyle = WS_EX_TOPMOST | WS_EX_TOOLWINDOW;
+    RECT rc{ 0, 0, Sx(340), Sx(92) };
+    AdjustWindowRectEx(&rc, style, FALSE, exStyle);
+    RECT wa{};
+    SystemParametersInfoW(SPI_GETWORKAREA, 0, &wa, 0);
+    int w = rc.right - rc.left, h = rc.bottom - rc.top;
+    HWND hw = CreateWindowExW(exStyle, kCls, L"HamuRemote リモートサポート", style,
+                              wa.right - w - Sx(12), wa.bottom - h - Sx(12), w, h,
+                              nullptr, nullptr, GetModuleHandleW(nullptr), e.get());
+    if (!hw) { DeleteObject(font); return; }
+    HWND st = CreateWindowExW(0, L"STATIC", L"管理者がこのPCをリモート操作しています。\n終わらせるときは [終了] を押してください。",
+                              WS_CHILD | WS_VISIBLE, Sx(12), Sx(10), Sx(316), Sx(40), hw, nullptr, nullptr, nullptr);
+    HWND bt = CreateWindowExW(0, L"BUTTON", L"終了", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+                              Sx(248), Sx(56), Sx(80), Sx(28), hw, (HMENU)(INT_PTR)IDCANCEL, nullptr, nullptr);
+    SendMessageW(st, WM_SETFONT, (WPARAM)font, FALSE);
+    SendMessageW(bt, WM_SETFONT, (WPARAM)font, FALSE);
+    e->indicator = hw;
+    if (e->state != CONSENT_GRANTED) DestroyWindow(hw); // 表示前に終了していた
+    else ShowWindow(hw, SW_SHOWNOACTIVATE);
+    MSG msg;
+    while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
+        if (!IsDialogMessageW(hw, &msg)) { TranslateMessage(&msg); DispatchMessageW(&msg); }
+    }
+    DeleteObject(font);
+}
+
+typedef int (WINAPI* MessageBoxTimeoutW_t)(HWND, LPCWSTR, LPCWSTR, UINT, WORD, DWORD);
+static const int kMsgBoxTimeout = 32000; // MessageBoxTimeoutW がタイムアウトしたときの戻り値
+
+static void ConsentAskThread(std::shared_ptr<ConsentEntry> e, DWORD timeoutSec, std::wstring from)
+{
+    e->askThread = GetCurrentThreadId();
+    std::wstring text = L"管理者によるリモートサポートを許可しますか？\n\n";
+    if (!from.empty()) text += L"要求元: " + from + L"\n\n";
+    text += L"「OK」を押すと、管理者がこのPCの画面を見て操作できるようになります。\n"
+            L"許可しない場合は「キャンセル」を押してください。\n"
+            L"(" + std::to_wstring(timeoutSec) + L"秒以内に応答がない場合は許可しません)";
+    const wchar_t* title = L"HamuRemote - リモートサポートの確認";
+    const UINT flags = MB_OKCANCEL | MB_ICONQUESTION | MB_DEFBUTTON2 | MB_SYSTEMMODAL | MB_SETFOREGROUND | MB_TOPMOST;
+    auto fn = (MessageBoxTimeoutW_t)(void*)GetProcAddress(GetModuleHandleW(L"user32.dll"), "MessageBoxTimeoutW");
+    int r = fn ? fn(nullptr, text.c_str(), title, flags, 0, timeoutSec * 1000)
+               : MessageBoxW(nullptr, text.c_str(), title, flags);
+    e->askThread = 0;
+    uint8_t waiting = CONSENT_WAITING;
+    if (r == IDOK) {
+        if (e->state.compare_exchange_strong(waiting, (uint8_t)CONSENT_GRANTED)) RunIndicator(e);
+    } else {
+        e->state.compare_exchange_strong(waiting, (uint8_t)(r == kMsgBoxTimeout ? CONSENT_TIMEOUT : CONSENT_DENIED));
+    }
+}
+
+static BOOL CALLBACK CloseThreadWnd(HWND hw, LPARAM)
+{
+    PostMessageW(hw, WM_CLOSE, 0, 0); // 確認メッセージは WM_CLOSE で「キャンセル」扱いになる
+    return TRUE;
+}
+
+static void ConsentEnd(uint32_t id)
+{
+    std::shared_ptr<ConsentEntry> e;
+    {
+        std::lock_guard<std::mutex> lk(g_consentMtx);
+        auto it = g_consents.find(id);
+        if (it == g_consents.end()) return;
+        e = it->second;
+        g_consents.erase(it);
+    }
+    e->state = CONSENT_REVOKED;
+    if (DWORD tid = e->askThread) EnumThreadWindows(tid, CloseThreadWnd, 0);
+    if (HWND hw = e->indicator) PostMessageW(hw, WM_APP_INDICATOR_CLOSE, 0, 0);
+}
+
 // ================================================================ 画面ヘルパー
 static void HelperConn(HANDLE pipe)
 {
@@ -385,6 +535,41 @@ static void HelperConn(HANDLE pipe)
                 MessageBoxW(nullptr, text.c_str(), L"コントローラからのメッセージ",
                             MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL | MB_SETFOREGROUND | MB_TOPMOST);
             }).detach();
+            break;
+        }
+        case CMD_H_CONSENT_ASK: {
+            if (data.size() >= 8) {
+                uint32_t id, sec;
+                memcpy(&id, data.data(), 4);
+                memcpy(&sec, data.data() + 4, 4);
+                std::wstring from = net::FromUtf8(data.data() + 8, data.size() - 8);
+                auto e = std::make_shared<ConsentEntry>();
+                {
+                    std::lock_guard<std::mutex> lk(g_consentMtx);
+                    g_consents[id] = e;
+                }
+                std::thread(ConsentAskThread, e, (DWORD)sec, from).detach();
+            }
+            ok = PipeSendFrame(pipe, cmd | RESP_FLAG, nullptr, 0);
+            break;
+        }
+        case CMD_H_CONSENT_STATE: {
+            uint8_t st = CONSENT_NONE;
+            if (data.size() >= 4) {
+                uint32_t id;
+                memcpy(&id, data.data(), 4);
+                if (auto e = FindConsent(id)) st = e->state;
+            }
+            ok = PipeSendFrame(pipe, cmd | RESP_FLAG, &st, 1);
+            break;
+        }
+        case CMD_H_CONSENT_END: {
+            if (data.size() >= 4) {
+                uint32_t id;
+                memcpy(&id, data.data(), 4);
+                ConsentEnd(id);
+            }
+            ok = PipeSendFrame(pipe, cmd | RESP_FLAG, nullptr, 0);
             break;
         }
         default:
@@ -586,6 +771,7 @@ static std::string BuildInfo(const sockaddr_in& local)
     r += "version=";
     r += kVersion;
     r += "\nmode=service\n";
+    if (g_privacy) r += "privacy=1\n";
     return r;
 }
 
@@ -809,6 +995,39 @@ static void TcpConn(SOCKET s)
         return false;
     };
 
+    // ---- プライバシーモードの許可 (この接続だけに有効)
+    uint32_t consentId = 0;       // ヘルパーに確認を依頼した許可ID
+    bool consentOk = false;       // 画面・入力を受け付けてよい
+    bool consentNoUser = false;   // サインイン前の許可 (誰かがサインインしたら終わり)
+    std::wstring consentUser;     // 許可したときのユーザー (変わったら終わり)
+    auto idData = [](uint32_t id) { std::vector<uint8_t> d(4); memcpy(d.data(), &id, 4); return d; };
+    auto endConsent = [&] {
+        if (consentId) {
+            uint32_t rc = 0;
+            std::vector<uint8_t> resp;
+            forward(CMD_H_CONSENT_END, idData(consentId), rc, resp);
+        }
+        consentId = 0;
+        consentOk = consentNoUser = false;
+        consentUser.clear();
+    };
+    auto consentValid = [&]() -> bool {
+        if (!g_privacy) return true;
+        if (!consentOk) return false;
+        if (ActiveUserName() != consentUser) { endConsent(); return false; }
+        if (consentNoUser) return true;
+        uint32_t rc = 0;
+        std::vector<uint8_t> resp;
+        if (!forward(CMD_H_CONSENT_STATE, idData(consentId), rc, resp) || resp.empty() || resp[0] != CONSENT_GRANTED) {
+            endConsent(); // 利用者が [終了] を押した / ヘルパーが入れ替わった
+            return false;
+        }
+        return true;
+    };
+    auto sendText = [&](uint32_t cmd, const std::string& t) {
+        return net::SendFrame(s, cmd | RESP_FLAG, t.data(), (uint32_t)t.size());
+    };
+
     if (Handshake(s)) {
         net::SetRecvTimeout(s, 0);
         sockaddr_in local{};
@@ -852,10 +1071,74 @@ static void TcpConn(SOCKET s)
                 break;
             }
             case CMD_SAS:
+                if (!consentValid()) { ok = net::SendFrame(s, RESP_ERROR, nullptr, 0); break; }
                 ok = net::SendFrame(s, cmd | RESP_FLAG, nullptr, 0);
                 DoSAS();
                 break;
+            case CMD_CONSENT_REQUEST: {
+                std::string r;
+                if (!g_privacy) r = "granted";
+                else {
+                    endConsent(); // 前の依頼は取り消す
+                    std::wstring user = ActiveUserName();
+                    if (user.empty()) {
+                        if (g_privacyAllowSignIn) { consentOk = consentNoUser = true; r = "granted"; }
+                        else r = "err\tサインインしている利用者がいないため、許可を求められません";
+                    } else {
+                        std::wstring from;
+                        std::wstring req = net::FromUtf8(data.data(), data.size());
+                        size_t p = req.find(L"from=");
+                        if (p != std::wstring::npos) from = req.substr(p + 5, req.find(L'\n', p) == std::wstring::npos ? std::wstring::npos : req.find(L'\n', p) - p - 5);
+                        if (from.size() > 100) from.resize(100);
+                        consentId = ++g_consentSeq;
+                        if (consentId == 0) consentId = ++g_consentSeq;
+                        std::vector<uint8_t> d = idData(consentId);
+                        uint32_t sec = (uint32_t)g_privacyTimeoutSec;
+                        d.insert(d.end(), (uint8_t*)&sec, (uint8_t*)&sec + 4);
+                        std::string f = net::ToUtf8(from);
+                        d.insert(d.end(), f.begin(), f.end());
+                        uint32_t rc = 0;
+                        std::vector<uint8_t> resp;
+                        if (forward(CMD_H_CONSENT_ASK, d, rc, resp) && rc == (CMD_H_CONSENT_ASK | RESP_FLAG)) r = "asked";
+                        else { consentId = 0; r = "err\t確認メッセージを表示できませんでした"; }
+                    }
+                }
+                ok = sendText(cmd, r);
+                break;
+            }
+            case CMD_CONSENT_POLL: {
+                std::string r = "none";
+                if (!g_privacy || consentOk) r = "granted";
+                else if (consentId) {
+                    uint32_t rc = 0;
+                    std::vector<uint8_t> resp;
+                    uint8_t st = CONSENT_NONE;
+                    if (forward(CMD_H_CONSENT_STATE, idData(consentId), rc, resp) && !resp.empty()) st = resp[0];
+                    switch (st) {
+                    case CONSENT_WAITING: r = "waiting"; break;
+                    case CONSENT_GRANTED:
+                        consentOk = true;
+                        consentNoUser = false;
+                        consentUser = ActiveUserName();
+                        r = "granted";
+                        break;
+                    case CONSENT_DENIED:  r = "denied"; endConsent(); break;
+                    case CONSENT_TIMEOUT: r = "timeout"; endConsent(); break;
+                    default:              r = "none"; endConsent(); break;
+                    }
+                }
+                ok = sendText(cmd, r);
+                break;
+            }
+            case CMD_CONSENT_END:
+                endConsent();
+                ok = sendText(cmd, "ok");
+                break;
             case CMD_SCREEN: case CMD_MOUSE: case CMD_KEY: case CMD_MESSAGE: {
+                if (g_privacy && cmd != CMD_MESSAGE && !(cmd == CMD_SCREEN ? consentValid() : consentOk)) {
+                    if (CmdHasReply(cmd)) ok = net::SendFrame(s, RESP_ERROR, nullptr, 0); // 許可がない
+                    break;
+                }
                 uint32_t rc = 0;
                 std::vector<uint8_t> resp;
                 bool fw = forward(cmd, data, rc, resp);
@@ -872,6 +1155,7 @@ static void TcpConn(SOCKET s)
             if (!ok) break;
         }
     }
+    endConsent();      // 「リモート操作中」の表示を閉じる
     PushCleanup(push); // 書きかけのファイルは削除
     if (pipe != INVALID_HANDLE_VALUE) CloseHandle(pipe);
     closesocket(s);

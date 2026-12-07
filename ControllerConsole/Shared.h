@@ -12,7 +12,12 @@ enum : UINT {
     WM_APP_UPDATE = WM_APP + 1, // lParam = Client*
     WM_APP_INFO   = WM_APP + 2, // lParam = Client*
     WM_APP_USAGE  = WM_APP + 3, // lParam = UsagePacket* (受け取った側で delete)
+    WM_APP_CONSENT = WM_APP + 4, // wParam = ConsentResult, lParam = Client*  プライバシーモードの許可の結果
 };
+
+// プライバシーモードのクライアントへのリモート操作の許可 (Client::consent)
+enum ConsentUi { CON_NONE = 0, CON_REQUEST, CON_WAITING, CON_GRANTED };
+enum ConsentResult { CR_GRANTED = 0, CR_DENIED, CR_TIMEOUT, CR_ERROR, CR_LOST };
 
 struct UsagePacket {
     std::wstring host, mac;   // クライアントが名乗ったコンピューター名 / MAC
@@ -75,6 +80,7 @@ struct Client {
     int bmpW = 0, bmpH = 0;
     std::wstring infoUser, infoHost, infoMac, infoIp, infoVersion;
     std::wstring lastError;
+    std::wstring consentMsg;  // 許可を求められなかった理由 (CR_ERROR)
     std::deque<QueuedCmd> queue;
     std::deque<std::shared_ptr<XferJob>> jobs; // ファイル転送 (先頭から順に実行)
     std::deque<std::shared_ptr<ExecJob>> execJobs; // コマンド実行 (先頭から順に実行)
@@ -87,6 +93,9 @@ struct Client {
     std::atomic<bool> remoteActive{ false };
     std::atomic<int> remoteW{ 1280 }, remoteH{ 800 };
     std::atomic<bool> refreshNow{ false };
+    std::atomic<bool> privacy{ false };     // クライアントがプライバシーモード (利用者の許可なしでは画面を見られない)
+    std::atomic<int>  consent{ CON_NONE };  // ConsentUi
+    std::atomic<bool> consentEnd{ false };  // リモート操作を終えたので許可を返す
     std::atomic<bool> stop{ false };
     std::atomic<SOCKET> sock{ INVALID_SOCKET };
     HANDLE wake = nullptr;
@@ -116,6 +125,7 @@ std::wstring NormMac(const std::wstring& s);
 bool NaturalLess(const std::wstring& a, const std::wstring& b);
 void DrawFitBitmap(HDC hdc, const RECT& box, HBITMAP bmp, int bw, int bh, RECT* outRect);
 void OpenRemote(Client* c);
+bool ScreenHidden(const Client* c); // プライバシーモードで、利用者の許可を得ていない (画面を表示しない)
 Client* FindClient(Client* p);
 std::vector<Client*> SelectedClients();
 int CompareVersion(const std::wstring& a, const std::wstring& b); // a<b:-1 a==b:0 a>b:1

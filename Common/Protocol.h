@@ -43,6 +43,17 @@ enum Cmd : uint32_t {
     // ---- クライアント自身の更新
     //   CMD_PUSH_BEGIN の dest=update で更新用フォルダ (%ProgramData%\HamuRemote\Update) に ClientAgent.exe を送ってから
     CMD_SELF_UPDATE = 50, // 更新用フォルダの ClientAgent.exe /install /quiet を、サービスと切り離して起動
+
+    // ---- プライバシーモード (ClientAgent.ini の PrivacyMode=1)
+    //   画面取得・マウス・キー・Ctrl+Alt+Del は、クライアント利用者の許可を得た接続でだけ受け付ける
+    CMD_CONSENT_REQUEST = 60, // "from=<コントローラPC名>" → "granted" (許可不要/サインイン前) / "asked" / "err\t理由"
+    CMD_CONSENT_POLL    = 61, // → "waiting" / "granted" / "denied" / "timeout" / "none"
+    CMD_CONSENT_END     = 62, // リモート操作を終えた → "ok"
+
+    // ---- 内部用 (サービス → 画面ヘルパー)  ペイロード先頭は uint32 の許可ID
+    CMD_H_CONSENT_ASK   = 110, // + uint32 タイムアウト秒 + UTF-8 要求元 → 応答 (空)。確認メッセージを表示
+    CMD_H_CONSENT_STATE = 111, // → uint8 ConsentState
+    CMD_H_CONSENT_END   = 112, // → 応答 (空)。「リモート操作中」表示を閉じる
 };
 
 // ---- 自動検索 (UDP ブロードキャスト)  ポート = TCPポート + 1
@@ -57,6 +68,7 @@ inline bool CmdHasReply(uint32_t c) { return c != CMD_MOUSE && c != CMD_KEY && c
 
 enum MouseAction : uint8_t { MA_MOVE = 1, MA_DOWN = 2, MA_UP = 3, MA_WHEEL = 4 };
 enum MouseButton : uint8_t { BTN_LEFT = 0, BTN_RIGHT = 1, BTN_MIDDLE = 2 };
+enum ConsentState : uint8_t { CONSENT_NONE = 0, CONSENT_WAITING = 1, CONSENT_GRANTED = 2, CONSENT_DENIED = 3, CONSENT_TIMEOUT = 4, CONSENT_REVOKED = 5 };
 enum PowerAction : uint8_t { PA_SHUTDOWN = 1, PA_REBOOT = 2, PA_LOGOFF = 3 };
 
 #pragma pack(push, 1)

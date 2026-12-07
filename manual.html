@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HamuRemote 取扱説明書</title>
+<style>
+:root{
+  --bg:#f7f8fa; --paper:#fff; --ink:#1d2330; --sub:#5b6474; --line:#dfe3ea;
+  --accent:#2f6fde; --accent-soft:#e8f0fd; --warn:#b4541a; --warn-soft:#fff3e8;
+  --ok:#21844a; --ok-soft:#e9f7ef; --code:#f1f3f7;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#15181e; --paper:#1d2128; --ink:#e6e9ef; --sub:#9aa3b2; --line:#323844;
+    --accent:#7aa7ff; --accent-soft:#22304a; --warn:#ffb07a; --warn-soft:#3a2a1e;
+    --ok:#6fd39a; --ok-soft:#1d3428; --code:#262b34;
+  }
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:"Yu Gothic UI","Meiryo UI","Hiragino Sans","Noto Sans JP",sans-serif;
+  font-size:15px;line-height:1.75}
+a{color:var(--accent)}
+code,kbd,pre{font-family:"Cascadia Mono",Consolas,"MS Gothic",monospace;font-size:.92em}
+code{background:var(--code);padding:.1em .35em;border-radius:4px}
+kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 .4em;background:var(--paper)}
+pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;line-height:1.55}
+pre code{background:none;padding:0}
+.layout{display:flex;max-width:1280px;margin:0 auto}
+nav{position:sticky;top:0;align-self:flex-start;width:260px;height:100vh;overflow:auto;
+  padding:24px 16px;border-right:1px solid var(--line)}
+nav .brand{font-weight:700;font-size:20px;margin-bottom:2px}
+nav .ver{color:var(--sub);font-size:12px;margin-bottom:16px}
+nav ol{list-style:none;padding:0;margin:0;counter-reset:n}
+nav li{margin:2px 0}
+nav a{display:block;padding:4px 8px;border-radius:6px;color:var(--ink);text-decoration:none;font-size:14px}
+nav a:hover{background:var(--accent-soft)}
+nav .sub a{padding-left:20px;color:var(--sub);font-size:13px}
+main{flex:1;min-width:0;padding:32px 40px 80px}
+header.hero{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:28px 30px;margin-bottom:28px}
+header.hero h1{margin:0 0 6px;font-size:30px}
+header.hero p{margin:0;color:var(--sub)}
+section{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:8px 30px 22px;margin-bottom:22px}
+h2{font-size:22px;border-bottom:2px solid var(--accent);padding-bottom:6px;margin-top:22px}
+h3{font-size:17px;margin-top:26px;padding-left:10px;border-left:4px solid var(--accent)}
+table{border-collapse:collapse;width:100%;margin:10px 0 16px;font-size:14px}
+th,td{border:1px solid var(--line);padding:7px 10px;text-align:left;vertical-align:top}
+th{background:var(--accent-soft);white-space:nowrap}
+.note,.warn,.tip{border-radius:10px;padding:10px 14px;margin:14px 0}
+.note{background:var(--accent-soft)}
+.warn{background:var(--warn-soft);border-left:4px solid var(--warn)}
+.tip{background:var(--ok-soft);border-left:4px solid var(--ok)}
+.note b:first-child,.warn b:first-child,.tip b:first-child{margin-right:.4em}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:14px 0}
+.card{border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.card h4{margin:0 0 4px;font-size:15px}
+.card p{margin:0;color:var(--sub);font-size:13.5px}
+ol.steps{counter-reset:s;list-style:none;padding-left:0}
+ol.steps>li{counter-increment:s;position:relative;padding-left:38px;margin:10px 0}
+ol.steps>li::before{content:counter(s);position:absolute;left:0;top:1px;width:26px;height:26px;border-radius:50%;
+  background:var(--accent);color:#fff;font-weight:700;font-size:13px;display:flex;align-items:center;justify-content:center}
+.diagram{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:16px 0}
+.box{border:2px solid var(--accent);border-radius:10px;padding:10px 14px;text-align:center;min-width:170px}
+.box small{display:block;color:var(--sub)}
+.arrow{color:var(--sub);font-size:13px;text-align:center}
+footer{color:var(--sub);font-size:13px;text-align:center;margin-top:30px}
+@media (max-width:900px){
+  .layout{display:block} nav{position:static;width:auto;height:auto;border-right:0;border-bottom:1px solid var(--line)}
+  main{padding:18px 12px 60px} section,header.hero{padding-left:16px;padding-right:16px}
+}
+@media print{
+  nav{display:none} body{background:#fff} main{padding:0}
+  section,header.hero{border:0;padding:0;break-inside:auto} h2{break-before:page}
+}
+</style>
+</head>
+<body>
+<div class="layout">
+<nav>
+  <div class="brand">HamuRemote</div>
+  <div class="ver">取扱説明書 ・ バージョン 2.6.0</div>
+  <ol>
+    <li><a href="#intro">はじめに</a></li>
+    <li><a href="#quick">すぐに始める (5分)</a></li>
+    <li><a href="#client">クライアントの導入</a></li>
+    <li><a href="#controller">コントローラの基本</a></li>
+    <li class="sub"><a href="#register">端末の登録</a></li>
+    <li class="sub"><a href="#monitor">一覧表示・リスト</a></li>
+    <li class="sub"><a href="#power">電源・メッセージ</a></li>
+    <li class="sub"><a href="#remote">リモート操作</a></li>
+    <li><a href="#layout">レイアウトビュー</a></li>
+    <li><a href="#usage">利用時間の集計</a></li>
+    <li><a href="#files">ファイル転送</a></li>
+    <li><a href="#exec">コマンド実行</a></li>
+    <li><a href="#update">クライアントの更新</a></li>
+    <li><a href="#privacy">プライバシーモード</a></li>
+    <li><a href="#wol">Wake on LAN の準備</a></li>
+    <li><a href="#settings">設定ファイル</a></li>
+    <li><a href="#security">セキュリティと注意点</a></li>
+    <li><a href="#trouble">困ったときは</a></li>
+    <li><a href="#uninstall">アンインストール</a></li>
+    <li><a href="#migrate">旧 ClientMonitor からの移行</a></li>
+  </ol>
+</nav>
+
+<main>
+<header class="hero">
+  <h1>HamuRemote 取扱説明書</h1>
+  <p>1台のコントローラPCから、教室やオフィスにある複数のWindows PCを一覧で見守り、リモート操作・電源管理・ファイル配布などを行うツールです。</p>
+</header>
+
+<!-- ============================================================ -->
+<section id="intro">
+<h2>はじめに</h2>
+
+<h3>2つのプログラム</h3>
+<table>
+<tr><th>ファイル</th><th>入れる場所</th><th>役割</th></tr>
+<tr><td><code>ControllerConsole.exe</code></td><td>管理する側のPC (1台)</td><td>コントローラ。画面の一覧表示、リモート操作、電源操作など。インストール不要で、置いて起動するだけです。</td></tr>
+<tr><td><code>ClientAgent.exe</code></td><td>管理される側のPC (各台)</td><td>クライアント。Windows サービスとして常駐し、サインイン画面の時点から管理できます。</td></tr>
+</table>
+
+<div class="diagram">
+  <div class="box"><b>コントローラPC</b><small>ControllerConsole.exe</small></div>
+  <div class="arrow">TCP 50631 (操作)<br>UDP 50632 (検索)<br>⇄</div>
+  <div class="box"><b>クライアントPC × N台</b><small>ClientAgent.exe (サービス)</small></div>
+</div>
+
+<h3>主な機能</h3>
+<div class="cards">
+  <div class="card"><h4>画面の一覧監視</h4><p>サムネイルを並べて表示。列数・台数・更新間隔を自由に設定。Ctrl+ホイールで拡大縮小。</p></div>
+  <div class="card"><h4>リモート操作</h4><p>開いた直後は「表示のみ」。クリックで操作開始。サインイン画面や UAC 画面も操作可。</p></div>
+  <div class="card"><h4>電源管理</h4><p>電源ON (Wake on LAN)・再起動・シャットダウン・ログオフを選択端末または全台へ。</p></div>
+  <div class="card"><h4>自動検索・登録</h4><p>同じネットワークのクライアントを探して重複なく登録。IPが変わっても追従。</p></div>
+  <div class="card"><h4>レイアウトビュー</h4><p>部屋の配置図を描いて端末を配置。プリンタやルータなどの生死確認も。フロア別に複数作成。</p></div>
+  <div class="card"><h4>利用時間の集計</h4><p>端末・ユーザーごとの利用時間 (操作あり/無操作/ロック中) を集計し CSV 出力。</p></div>
+  <div class="card"><h4>ファイル転送</h4><p>複数端末へ一括配布、各端末からの提出受け取り。電源OFFの端末は接続時に自動実行。</p></div>
+  <div class="card"><h4>コマンド実行</h4><p>SYSTEM 権限 / ユーザー権限 / ユーザー画面で起動、の3方式。出力を一覧で確認。</p></div>
+  <div class="card"><h4>プライバシーモード</h4><p>利用者が許可したときだけ画面を表示・操作。許可なしに覗き見しない運用ができます。</p></div>
+  <div class="card"><h4>クライアント一括更新</h4><p>新しい ClientAgent.exe を選ぶだけで全台を更新。バージョン一覧で更新漏れも一目で分かります。</p></div>
+</div>
+
+<h3>動作環境</h3>
+<table>
+<tr><th>OS</th><td>Windows 11 (x64 / ARM64)。Windows 10 でも動作する見込みですが、主な確認は Windows 11 で行っています。</td></tr>
+<tr><th>ネットワーク</th><td>コントローラとクライアントが同じ LAN 内にあること (自動検索は同じセグメント内のみ)。</td></tr>
+<tr><th>権限</th><td>クライアントの導入時のみ管理者権限が必要。コントローラは一般ユーザー権限で動きます。</td></tr>
+<tr><th>追加ソフト</th><td>不要 (.NET や VC++ ランタイムのインストールは不要)。</td></tr>
+</table>
+</section>
+
+<!-- ============================================================ -->
+<section id="quick">
+<h2>すぐに始める (5分)</h2>
+<ol class="steps">
+  <li><b>パスワードを決める</b><br>コントローラとクライアントで共通の接続パスワードを1つ決めます (例: <code>Hamu-2026-room3</code>)。</li>
+  <li><b>各クライアントPCに導入</b><br>管理者のコマンドプロンプトで次を実行します (USB メモリや共有フォルダから実行してOK)。
+<pre><code>ClientAgent.exe /install /quiet /password:Hamu-2026-room3</code></pre>
+  ダブルクリックで「インストールしますか？」→「はい」→ UAC「はい」でもかまいません (この場合パスワードは後で設定)。</li>
+  <li><b>コントローラを起動</b><br>好きなフォルダに <code>ControllerConsole.exe</code> を置いて起動します。</li>
+  <li><b>パスワードを合わせる</b><br>「設定」を開き、手順1と同じパスワードを入力して OK。</li>
+  <li><b>クライアント検索</b><br>ツールバーの「クライアント検索」を押すと、見つかった端末が一覧に自動登録され、画面が表示され始めます。</li>
+</ol>
+<div class="tip"><b>ヒント</b>多くのPCに同じ設定で入れるときは、<code>ClientAgent.exe</code> と同じフォルダに <code>ClientAgent.ini</code> を置いておくと、インストール時に一緒にコピーされます (<a href="#settings">設定ファイル</a>参照)。</div>
+</section>
+
+<!-- ============================================================ -->
+<section id="client">
+<h2>クライアントの導入</h2>
+
+<h3>インストール時に自動で行われること</h3>
+<ul>
+  <li><code>C:\Program Files\HamuRemote\</code> へ EXE をコピー (一般ユーザーが書き換えられない場所)。USB メモリなどから実行しても、必ず C ドライブにインストールされます。</li>
+  <li>サービス「HamuRemote クライアント」(サービス名 <code>HamuRemoteAgent</code>) を登録・開始。PC 起動時に自動で起動し、異常終了しても自動で再起動します。</li>
+  <li>Windows ファイアウォールに受信許可を登録 (TCP 50631 / UDP 50632、このEXEのみ)。</li>
+  <li>サービスから Ctrl+Alt+Del を送れるようにするポリシー設定。</li>
+  <li>旧版 (ClientMonitor など) が入っていれば停止・削除し、設定を引き継ぎ。</li>
+</ul>
+<p>同じ操作をもう一度行うと「上書き更新」になります。設定はそのまま残ります。</p>
+
+<h3>コマンドラインオプション</h3>
+<table>
+<tr><th>引数</th><th>動作</th></tr>
+<tr><td>(なし)</td><td>インストール状況を表示し、インストール/上書き更新を確認</td></tr>
+<tr><td><code>/install</code></td><td>インストール・上書き更新 (必要なら自動で管理者へ昇格)</td></tr>
+<tr><td><code>/quiet</code></td><td>完了メッセージを出さない</td></tr>
+<tr><td><code>/password:文字列</code></td><td>接続パスワードを指定</td></tr>
+<tr><td><code>/port:番号</code></td><td>ポート番号を指定 (検索用 UDP はこの番号+1)</td></tr>
+<tr><td><code>/uninstall</code></td><td>サービスとファイアウォール許可を削除</td></tr>
+<tr><td><code>/console</code></td><td>サービスを使わずに前面で動かす (動作確認用)</td></tr>
+</table>
+
+<h3>動作のしくみ</h3>
+<p>サービス本体 (SYSTEM 権限) が通信・認証・電源操作を担当し、画面の撮影と入力は、画面のあるセッションに起動する「画面ヘルパー」(同じ EXE) が担当します。ユーザーの切り替え・ログオフ・ロック画面・UAC の確認画面にも自動で追従します。</p>
+</section>
+
+<!-- ============================================================ -->
+<section id="controller">
+<h2>コントローラの基本</h2>
+<p><code>ControllerConsole.exe</code> を起動するだけで使えます。設定や登録内容は同じフォルダの <code>ControllerConsole.ini</code> などに保存されるので、<b>書き込みできるフォルダ</b> (デスクトップやドキュメント内など) に置いてください。</p>
+<p>画面は左 2/3 がサムネイルの一覧、右 1/3 が端末のリストです。間の仕切りはドラッグで幅を変えられます。ウインドウの位置・大きさは次回も再現されます。</p>
+
+<h3 id="register">端末の登録</h3>
+<p><b>おすすめは「クライアント検索」</b>です。同じネットワーク内のクライアントを約2.5秒探し、ホスト名順で自動登録します。</p>
+<ul>
+  <li>MACアドレス・ホスト名・IPアドレスのどれかが一致する端末は「登録済み」としてスキップするので、<b>何度押しても重複しません</b>。</li>
+  <li>登録済み端末の IP が変わっていた場合は、新しい IP に更新して接続し直します。</li>
+  <li>パスワードが一致しない端末は登録せず、一覧でお知らせします。</li>
+  <li>DHCP で IP がよく変わる環境では、「設定」→「ホスト名で登録する」をオンにしてください。</li>
+</ul>
+<p>別セグメントの端末などは「追加」で手入力します。1行に1台です。</p>
+<pre><code>PC-01                                  ← ホスト名だけ
+192.168.1.101                          ← IPアドレスだけ
+1番,192.168.1.101,00-11-22-33-44-55    ← 表示名,ホスト,MAC
+192.168.1.101-140                      ← IP範囲 (40台まとめて)</code></pre>
+<p>MAC アドレスは省略可能です。一度接続できると自動で取得・保存されます。登録内容は「編集」で後から変更できます。</p>
+
+<h3 id="monitor">一覧表示とリスト</h3>
+<table>
+<tr><th>操作</th><th>内容</th></tr>
+<tr><td>タイルをクリック</td><td>選択 / 選択解除 (青枠と ✔)</td></tr>
+<tr><td>タイルをダブルクリック</td><td>リモート操作ウインドウを開く</td></tr>
+<tr><td>タイルを右クリック</td><td>その1台へのメニュー (リモート操作・メッセージ・電源・ファイル転送・コマンド実行・編集・削除)</td></tr>
+<tr><td>タイルをドラッグ</td><td>レイアウトビューへ配置</td></tr>
+<tr><td><kbd>Ctrl</kbd>+ホイール</td><td>サムネイルの拡大・縮小 (1ページの台数も自動調整)</td></tr>
+<tr><td>ホイール / <kbd>PageUp</kbd> <kbd>PageDown</kbd> / ◀ ▶</td><td>ページ切り替え</td></tr>
+<tr><td><kbd>F5</kbd></td><td>表示中の端末を今すぐ更新</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>A</kbd> / <kbd>Delete</kbd></td><td>全選択 / 選択端末を一覧から削除</td></tr>
+</table>
+<p>「設定」で <b>列数・1ページの台数・更新間隔 (ミリ秒)・JPEG 画質</b> を変更できます。画面は表示中のページの端末にだけ要求するので、台数が多くても負荷を抑えられます。</p>
+<p>右側のリストには <b>端末名・IP・MAC・バージョン・今日/今月の利用時間・状態・ユーザー</b> が並びます。見出しクリックで並べ替え、矢印キーで選択を動かすとサムネイルもそのページへ移動します。</p>
+<p>タイルの上部には端末名とログオン中のユーザー名が出ます。サインイン画面のときは <code>[サインイン前]</code> と表示されます。</p>
+
+<h3 id="power">電源操作とメッセージ</h3>
+<p>ツールバーの <b>電源ON (WOL)・再起動・シャットダウン・メッセージ</b> は選択中の端末に送ります。<b>何も選んでいないときは「全台に実行しますか？」と確認してから全台へ</b>送ります。</p>
+<div class="warn"><b>注意</b>シャットダウン・再起動は既定で「強制」です。保存していないデータは失われます。「設定」で強制をオフにできます。</div>
+
+<h3 id="remote">リモート操作</h3>
+<ul>
+  <li>ウインドウを開いた直後は <b>「表示のみ」</b> です。マウスもキーボードも送らないので、相手の作業を邪魔しません。</li>
+  <li>画面を <b>クリックするとリモート操作を開始</b> します (合図のクリック自体は送りません)。他のウインドウへ切り替えると「表示のみ」に戻ります。</li>
+  <li>メニュー「操作」から <b>Ctrl+Alt+Del</b>・スタートメニュー・Windows キー・Alt+Tab・メッセージ送信ができます。サインイン画面でパスワードを入力してログオンさせることも可能です。</li>
+  <li>リモート操作ウインドウの更新間隔・画質は「設定」で一覧とは別に指定できます (既定 250ms)。</li>
+</ul>
+</section>
+
+<!-- ============================================================ -->
+<section id="layout">
+<h2>レイアウトビュー</h2>
+<p>ツールバーの「レイアウト」で開閉します。グリッド付きのキャンバスに部屋の配置図を描き、端末を席に置いて「どの席の PC か」を見ながら管理できます。配置は自動保存されます (<code>ControllerLayout.txt</code>)。</p>
+
+<h3>フロア</h3>
+<p>上部のタブでフロアを切り替えます。「フロア追加」で新規作成、タブの右クリックで名前変更・並べ替え・削除。1台のクライアントは1か所にだけ置けます。</p>
+
+<h3>編集モード</h3>
+<table>
+<tr><th>道具</th><th>使い方</th></tr>
+<tr><td>選択</td><td>クリックで選択、Shift+クリックで追加、空き地のドラッグで範囲選択、ドラッグでまとめて移動、角の □ でサイズ変更</td></tr>
+<tr><td>線 / 四角 / 円</td><td>ドラッグして壁・机・柱などを描く</td></tr>
+<tr><td>テキスト</td><td>クリックした場所に文字を置く</td></tr>
+<tr><td>クライアント</td><td>一覧から選んだ端末を置く (メイン画面のタイルをドラッグ＆ドロップでもOK)</td></tr>
+<tr><td>外部機器</td><td>プリンタやルータなど、HamuRemote を入れない機器を名前・IP・確認方法を指定して置く</td></tr>
+</table>
+<p><kbd>Delete</kbd> 削除 / <kbd>Ctrl</kbd>+<kbd>Z</kbd> 元に戻す / 矢印キーで微調整 / 「グリッド吸着」で位置を揃えられます。</p>
+
+<h3>閲覧モード</h3>
+<ul>
+  <li><b>クライアント</b>: 緑=接続中 / 灰=オフライン / 赤=認証エラー。クリックで右パネルに詳細、ダブルクリックでリモート操作。</li>
+  <li><b>外部機器</b>: 約15秒ごとに PING / HTTP / HTTPS で生死を確認 (緑=応答あり / 赤=応答なし)。ダブルクリックで管理画面の URL を開けます (URL は編集・保存可)。</li>
+  <li>ホイールで拡大縮小、右/中ボタンのドラッグでスクロール、「全体表示」で全体を収めます。</li>
+</ul>
+</section>
+
+<!-- ============================================================ -->
+<section id="usage">
+<h2>利用時間の集計</h2>
+<p>クライアントが10秒ごとに状態を調べ、日付×ユーザーごとに次の3つを数えます。</p>
+<table>
+<tr><th>操作あり</th><td>ログオン中で、キーボード・マウスの入力がある</td></tr>
+<tr><th>無操作</th><td>ログオン中だが、一定時間 (既定5分) 入力がない</td></tr>
+<tr><th>ロック中</th><td>画面ロック中</td></tr>
+</table>
+<ul>
+  <li>コントローラを起動していない間もクライアントのメモリ上で数え続け、<b>接続できた時点でまとめて送ります</b>。何度受け取っても二重に数えません。</li>
+  <li>サインイン画面・スリープ・休止中の時間は数えません。</li>
+  <li>ツールバー「利用時間」で集計画面を開き、期間 (今日〜全期間) と集計方法 (端末/ユーザー/端末×ユーザー/日別) を選べます。「CSV保存」で Excel 用の CSV を出力できます。</li>
+</ul>
+<div class="note"><b>補足</b>コントローラへ送る前にクライアントPCを再起動した分は記録されません (クライアント側ではファイルに保存しない設計です)。</div>
+</section>
+
+<!-- ============================================================ -->
+<section id="files">
+<h2>ファイル転送</h2>
+<p>ツールバーの「ファイル転送 ▼」から使います。対象は選択中の端末 (未選択なら全台の確認あり) です。</p>
+
+<h3>ファイルを送信 (コントローラ → クライアント)</h3>
+<ul>
+  <li>ファイル・フォルダをまとめて複数の端末へ送れます。ダイアログへのドラッグ＆ドロップも可。</li>
+  <li>送り先は <b>ログオン中ユーザーのデスクトップ</b> (既定) か、<b>絶対パスの手動入力</b> (例: <code>C:\sendfile\</code>。ログオフ中でも可)。</li>
+  <li>同名ファイルは「名前 (2)」として保存 (上書きも選択可)。クライアントの画面には何も表示しません。</li>
+</ul>
+
+<h3>ファイルの提出を要求 (クライアント → コントローラ)</h3>
+<ul>
+  <li>クライアントの画面に「ファイルの提出」ウインドウが開き、ユーザーがドラッグ＆ドロップまたはボタンでファイルを選んで提出します。</li>
+  <li>保存先は要求のたびに選べます。「端末ごとにフォルダを分ける」をオンにすると <code>保存先\端末名\</code> に保存します。</li>
+</ul>
+
+<h3>転送状況</h3>
+<p>端末ごとの進捗と結果を表示します。<b>電源が切れている端末あての転送は「接続待ち」になり、接続できた時点で自動的に始まります。</b></p>
+</section>
+
+<!-- ============================================================ -->
+<section id="exec">
+<h2>コマンド実行</h2>
+<p>ツールバー「コマンド実行」で、選択端末でコマンドを実行します (<code>cmd.exe /c</code> 経由。履歴20件)。</p>
+<table>
+<tr><th>実行方法</th><th>用途の例</th><th>結果</th></tr>
+<tr><td>SYSTEM 権限</td><td><code>ipconfig</code>、<code>gpupdate /force</code>、<code>winget upgrade --all</code> など (ログオフ中も可)</td><td>出力と終了コード</td></tr>
+<tr><td>ログオン中のユーザーとして</td><td>ユーザーごとの設定の確認など (画面には出ない)</td><td>出力と終了コード</td></tr>
+<tr><td>ユーザーの画面で起動</td><td><code>notepad</code>、URL、PDF を開くなど</td><td>起動したかどうか</td></tr>
+</table>
+<ul>
+  <li>時間制限 (既定60秒) を過ぎると、子プロセスも含めて終了させます。</li>
+  <li><code>pause</code> や Y/N 確認には応答できないので、<code>/y</code> や <code>-Force</code> を付けてください。</li>
+  <li>接続していない端末では実行しません (後から実行されることはありません)。</li>
+</ul>
+</section>
+
+<!-- ============================================================ -->
+<section id="update">
+<h2>クライアントの更新</h2>
+<h3>バージョンの確認</h3>
+<p>リストの「バージョン」列に各端末のバージョンが出ます (電源OFFの端末も最後の値を表示)。一番新しいものより古い端末は <b>赤字＋「(旧)」</b>、サムネイルでは <b>【旧版 x.x.x】</b> と表示され、ステータスバーに台数が出ます。</p>
+
+<h3>一括更新</h3>
+<ol class="steps">
+  <li>ツールバー「クライアント更新」を押し、新しい <code>ClientAgent.exe</code> を選ぶ。</li>
+  <li>バージョンを確認し、更新が必要な端末だけが対象になる (同じ・新しい端末は自動で除外)。</li>
+  <li>OK を押すと転送・インストールが進み、再接続後にバージョンが上がったことを確認して「更新完了」。</li>
+</ol>
+<ul>
+  <li>端末の前での操作も UAC の確認も不要です。ログオフ中の端末も更新できます。</li>
+  <li>電源が切れている端末は、次に接続できた時点で自動的に更新されます。</li>
+  <li>設定 (パスワードなど) はそのまま引き継がれます。</li>
+</ul>
+</section>
+
+<!-- ============================================================ -->
+<section id="privacy">
+<h2>プライバシーモード</h2>
+<p>クライアントの利用者が許可したときだけ、コントローラから画面を見たり操作したりできるようにするモードです。<b>管理者が利用者に断らずに画面を覗かない運用</b>にしたいときに使います。</p>
+
+<h3>有効にする</h3>
+<p>次の内容の <code>ClientAgent.ini</code> を <code>ClientAgent.exe</code> と同じフォルダに置いてインストールします (同梱の <code>samples\privacy\ClientAgent.ini</code> をそのまま使えます)。</p>
+<pre><code>[Agent]
+Password=決めたパスワード
+PrivacyMode=1            ; 1 = プライバシーモード
+PrivacyAllowSignIn=1     ; 1 = サインイン前は許可なしでリモート操作できる
+PrivacyTimeoutSec=60     ; 確認に応答がなければ「許可しない」と見なす秒数</code></pre>
+<p>インストール済みの端末は <code>C:\Program Files\HamuRemote\ClientAgent.ini</code> を書き換えて、サービス (または PC) を再起動してください。</p>
+
+<h3>使い方の流れ</h3>
+<ol class="steps">
+  <li><b>普段の一覧</b><br>サムネイルには画面を出さず、<b>黒い背景に「オンライン」</b>とだけ表示します。見出しには <code>[プライバシー]</code> が付きます。端末名・ユーザー名・利用時間などは通常どおり表示されます。</li>
+  <li><b>ダブルクリック</b><br>コントローラに「クライアントにリモート接続要求メッセージを表示してよろしいですか？」と確認が出ます。</li>
+  <li><b>OK を押す</b><br>クライアントの画面に「管理者によるリモートサポートを許可しますか？」と表示されます (要求元のPC名も表示)。サムネイルは「許可を待っています」になります。</li>
+  <li><b>利用者が OK を押す</b><br>コントローラでリモート操作ウインドウが開き、画面の表示と操作ができるようになります。「キャンセル」や時間切れの場合は、コントローラにその旨が表示されます。</li>
+  <li><b>リモート操作中</b><br>クライアントの画面右下に「管理者がこのPCをリモート操作しています [終了]」と表示されます。利用者が [終了] を押すと、すぐに画面の送信と操作の受け付けを止めます。</li>
+  <li><b>終わる</b><br>コントローラでリモート操作ウインドウを閉じると許可は終わり、サムネイルは「オンライン」表示に戻ります。次回はもう一度許可を求めます。</li>
+</ol>
+
+<h3>知っておきたいこと</h3>
+<ul>
+  <li>許可は1回の接続だけに有効です。通信が切れたとき、ユーザーが替わったとき (サインアウト・別ユーザーのサインイン) も終わります。</li>
+  <li><code>PrivacyAllowSignIn=1</code> の場合、サインイン画面 (利用者がいない状態) では確認メッセージを出さずにリモート操作できます。誰かがサインインした時点で許可は終わります。</li>
+  <li>許可が必要なのは <b>画面の表示・マウス・キーボード・Ctrl+Alt+Del</b> です。電源操作・メッセージ・ファイル転送・コマンド実行・利用時間の集計は通常どおり使えます。</li>
+  <li>画面ロック中は、利用者がロックを解除するまで確認メッセージが見えません。時間内に応答がなければ「許可しない」扱いになります。</li>
+  <li>プライバシーモードには、クライアント・コントローラとも 2.6.0 以降が必要です。</li>
+</ul>
+<div class="warn"><b>注意</b>コマンド実行 (SYSTEM 権限) は何でも実行できるため、プライバシーモードは技術的に覗き見を完全に防ぐものではありません。「許可なく画面を見ない」という運用ルールを支える機能としてお使いください。</div>
+</section>
+
+<!-- ============================================================ -->
+<section id="wol">
+<h2>Wake on LAN の準備</h2>
+<p>「電源ON」を使うには、クライアントPC側で次の設定が必要です。</p>
+<ol>
+  <li>BIOS/UEFI で Wake on LAN (Power On by PCI-E / LAN など) を有効にする。</li>
+  <li>デバイスマネージャー → ネットワークアダプター → プロパティ →「電源の管理」で、「このデバイスで、コンピューターのスタンバイ状態を解除できるようにする」と「Magic Packet でのみ…」をオンにする。</li>
+  <li>「詳細設定」タブの「Wake on Magic Packet」を有効にする。</li>
+</ol>
+<ul>
+  <li>HamuRemote のシャットダウンは高速スタートアップを使わない完全シャットダウンなので、WOL で起動しやすくなっています。</li>
+  <li>ルーターを越えた別セグメントへは通常届きません。「設定」の「WOL送信先アドレス」に対象セグメントのブロードキャストアドレスを指定し、ルーターで Directed Broadcast を許可すると届く場合があります。</li>
+</ul>
+</section>
+
+<!-- ============================================================ -->
+<section id="settings">
+<h2>設定ファイル</h2>
+<h3>クライアント: <code>C:\Program Files\HamuRemote\ClientAgent.ini</code></h3>
+<pre><code>[Agent]
+Port=50631          ; 操作用 TCP ポート (検索用 UDP は +1)
+Password=classroom  ; 接続パスワード (必ず変更)
+IdleMinutes=5       ; 無操作と判定するまでの分数
+PrivacyMode=0       ; 1 = プライバシーモード (<a href="#privacy">説明</a>)
+PrivacyAllowSignIn=1
+PrivacyTimeoutSec=60</code></pre>
+<p>手で書き換えたときは、サービスの再起動か PC の再起動で反映されます。</p>
+
+<h3>コントローラ: <code>ControllerConsole.exe</code> と同じフォルダ</h3>
+<table>
+<tr><th>ファイル</th><th>内容</th></tr>
+<tr><td><code>ControllerConsole.ini</code></td><td>設定・登録端末・ウインドウ位置など</td></tr>
+<tr><td><code>ControllerLayout.txt</code></td><td>レイアウトビューの配置 (フロア含む)</td></tr>
+<tr><td><code>ControllerUsage.txt</code></td><td>利用時間の記録</td></tr>
+</table>
+<p>コントローラを別の PC に移すときは、EXE とこれらのファイルをまとめてコピーしてください。</p>
+</section>
+
+<!-- ============================================================ -->
+<section id="security">
+<h2>セキュリティと注意点</h2>
+<div class="warn"><b>重要</b>クライアントは SYSTEM 権限で動き、コマンド実行機能もあります。<b>接続パスワードは必ず推測されにくいものに変更</b>してください。</div>
+<ul>
+  <li>認証は共通パスワードによるチャレンジレスポンス (HMAC-SHA256) で、パスワード自体はネットワークに流れません。</li>
+  <li><b>画面データやキー入力は暗号化していません。</b>教室・社内などの信頼できる LAN 内での利用を前提としています。インターネットへポートを公開しないでください。</li>
+  <li>ファイアウォールの許可は HamuRemote の EXE に対してだけ登録されます。</li>
+  <li>リモートデスクトップ接続中のセッションは対象外です (物理的な画面のセッションのみ)。</li>
+  <li>利用者の画面を見たり操作したりする機能があるため、利用規程などで利用者へ周知したうえでお使いください。</li>
+</ul>
+</section>
+
+<!-- ============================================================ -->
+<section id="trouble">
+<h2>困ったときは</h2>
+<table>
+<tr><th>症状</th><th>確認すること</th></tr>
+<tr><td>クライアント検索で見つからない</td><td>同じネットワークセグメントにあるか / クライアントのサービス「HamuRemote クライアント」が開始しているか / 他社製セキュリティソフトのファイアウォールで UDP 50632 が止められていないか。別セグメントなら「追加」で手入力してください。</td></tr>
+<tr><td>「認証エラー」になる</td><td>コントローラの「設定」とクライアントの <code>ClientAgent.ini</code> のパスワードが同じか。ini を書き換えた後にサービスを再起動したか。</td></tr>
+<tr><td>見つかるのにオフラインのまま</td><td>IP が変わった可能性があります。「クライアント検索」をもう一度押すと新しい IP に更新されます。頻繁に変わる環境では「ホスト名で登録する」をオンに。</td></tr>
+<tr><td>画面が黒い・更新されない</td><td>PC がスリープ/画面オフでないか。リモートデスクトップで接続中ではないか。</td></tr>
+<tr><td>電源ONが効かない</td><td><a href="#wol">Wake on LAN の準備</a>を確認。MAC アドレスが登録されているか (一度接続すれば自動取得されます)。</td></tr>
+<tr><td>ファイルをデスクトップに送れない</td><td>ログオンしていない端末には送れません。絶対パス指定 (例: <code>C:\sendfile\</code>) を使ってください。</td></tr>
+<tr><td>起動時に「WindowsによってPCが保護されました」と出る</td><td>署名なしの EXE のため SmartScreen が表示されることがあります。「詳細情報」→「実行」で起動できます。</td></tr>
+</table>
+<p>サービスの状態は「サービス」管理ツール (<kbd>Win</kbd>+<kbd>R</kbd> → <code>services.msc</code>) の「HamuRemote クライアント」で確認できます。動作確認には、管理者のコマンドプロンプトで <code>ClientAgent.exe /console</code> を実行すると前面で動かせます。</p>
+</section>
+
+<!-- ============================================================ -->
+<section id="uninstall">
+<h2>アンインストール</h2>
+<ul>
+  <li><b>クライアント</b>: 管理者のコマンドプロンプトで次を実行します。サービスとファイアウォール許可が削除されます。その後 <code>C:\Program Files\HamuRemote\</code> フォルダを削除してください。
+<pre><code>"C:\Program Files\HamuRemote\ClientAgent.exe" /uninstall</code></pre>
+  コントローラの「コマンド実行」(SYSTEM 権限) から上のコマンドを送ってまとめて削除することもできます。</li>
+  <li><b>コントローラ</b>: レジストリなどは使っていないので、フォルダごと削除するだけです。</li>
+</ul>
+</section>
+
+<!-- ============================================================ -->
+<section id="migrate">
+<h2>旧 ClientMonitor からの移行</h2>
+<p>HamuRemote は、試験運用版「ClientMonitor」(旧称: 教室モニタ / ClassroomMonitor) の正式名称です。通信方式は同じなので、新しいコントローラから旧クライアント (2.4.x) もそのまま管理できます。</p>
+<ol class="steps">
+  <li><b>コントローラ</b>: 新しい <code>ControllerConsole.exe</code> を旧フォルダの EXE に上書きします。設定・レイアウト・利用時間はそのまま引き継がれます。</li>
+  <li><b>クライアント (2.4.0 以降)</b>: 「クライアント更新」で新しい (2.5.0 以降の) <code>ClientAgent.exe</code> を選ぶだけです。旧サービス・旧ファイアウォール規則・旧フォルダの削除と、パスワードなどの引き継ぎは自動で行われます。</li>
+  <li><b>クライアント (2.4.0 より前)</b>: 一括更新に対応していないため、一度だけ手動 (ファイル送信＋リモート操作で実行など) で入れ直してください。</li>
+</ol>
+</section>
+
+<footer>HamuRemote — 作者: Hamu (Imaha486)</footer>
+</main>
+</div>
+</body>
+</html>
